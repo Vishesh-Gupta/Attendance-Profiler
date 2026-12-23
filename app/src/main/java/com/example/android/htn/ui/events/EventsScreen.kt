@@ -153,10 +153,11 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
     }
 
     createOn?.let { day ->
-        CreateEventDialog(
+        EventDialog(
+            existing = null,
             initialDate = day,
             onDismiss = { createOn = null },
-            onCreate = { name, location, description, start, end ->
+            onSave = { name, location, description, start, end ->
                 createOn = null
                 scope.launch {
                     try {
@@ -219,23 +220,25 @@ private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInsta
 
 private fun Long.utcMillisToDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
+/** Creates an event, or edits [existing] when given. */
 @Composable
-private fun CreateEventDialog(
+internal fun EventDialog(
+    existing: Event?,
     initialDate: LocalDate,
     onDismiss: () -> Unit,
-    onCreate: (name: String, location: String, description: String, start: Long, end: Long) -> Unit,
+    onSave: (name: String, location: String, description: String, start: Long, end: Long) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var start by remember { mutableStateOf(initialDate) }
-    var end by remember { mutableStateOf(initialDate) }
+    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
+    var location by remember { mutableStateOf(existing?.location.orEmpty()) }
+    var description by remember { mutableStateOf(existing?.description.orEmpty()) }
+    var start by remember { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: initialDate) }
+    var end by remember { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.endEpochDay) } ?: initialDate) }
     var pickingDates by remember { mutableStateOf(false) }
     val fmt = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New event") },
+        title = { Text(if (existing == null) "New event" else "Edit event") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
@@ -251,13 +254,22 @@ private fun CreateEventDialog(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                if (existing != null && start.toEpochDay() != existing.startEpochDay) {
+                    Text(
+                        "Moving the start date moves that deadline too. Tell attendees about the new dates yourself: " +
+                            "the app doesn't email them.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = name.isNotBlank() && name.length <= 100 && location.length <= 100 && description.length <= 2000,
-                onClick = { onCreate(name, location, description, start.toEpochDay(), end.toEpochDay()) },
-            ) { Text("Create") }
+                onClick = { onSave(name, location, description, start.toEpochDay(), end.toEpochDay()) },
+            ) { Text(if (existing == null) "Create" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -317,5 +329,4 @@ private fun EventDatesPicker(start: LocalDate, end: LocalDate, onDismiss: () -> 
     }
 }
 
-/** Keep in sync with firebase/firestore.rules (endEpochDay - startEpochDay <= 31). */
-private const val MAX_EVENT_DAYS = 31
+private const val MAX_EVENT_DAYS = Event.MAX_EXTRA_DAYS

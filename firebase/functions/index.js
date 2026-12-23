@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { getFirestore, FieldPath, FieldValue } = require('firebase-admin/firestore');
+const { onDocumentUpdated, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onRequest } = require('firebase-functions/v2/https');
 const logger = require('firebase-functions/logger');
 const { decisionEmail, confirmPage } = require('./emails');
@@ -79,6 +79,53 @@ exports.onRegistrationDecision = onDocumentWritten(
     logger.info('Queued application email', { eventId, uid, status: after.status, resend: resendRequested });
   },
 );
+
+/**
+ * Only confirmed people can be on a team. When someone confirmed withdraws, or an organizer moves
+ * them to another status or removes their application, take them off their team. A team left with
+ * nobody is deleted along with its scores. Clients can't do this themselves: after the team
+ * deadline the rules stop members leaving, and organizers can't edit a team's members.
+ */
+exports.removeFromTeamWhenUnconfirmed = onDocumentWritten(
+  { document: 'events/{eventId}/registrations/{uid}', region: REGION },
+  async (change) => {
+    const wasConfirmed = change.data.before.exists && change.data.before.data().status === 'CONFIRMED';
+    const isConfirmed = change.data.after.exists && change.data.after.data().status === 'CONFIRMED';
+    if (!wasConfirmed || isConfirmed) return;
+
+    const { eventId, uid } = change.params;
+    const membershipRef = db.doc(`events/${eventId}/teamMembers/${uid}`);
+    const emptiedTeam = await db.runTransaction(async (tx) => {
+      // The change this run was triggered by may be stale: they could be confirmed again by now.
+      const registration = await tx.get(change.data.after.ref);
+      if (registration.exists && registration.data().status === 'CONFIRMED') return null;
+      const membership = await tx.get(membershipRef);
+      if (!membership.exists) return null;
+      const projectRef = db.doc(`events/${eventId}/projects/${membership.data().projectId}`);
+      const project = await tx.get(projectRef);
+      tx.delete(membershipRef);
+      if (!project.exists) return null;
+      const remaining = (project.data().memberIds ?? []).filter((id) => id !== uid);
+      if (remaining.length === 0) {
+        tx.delete(projectRef);
+        return projectRef;
+      }
+      tx.update(projectRef, 'memberIds', remaining, new FieldPath('members', uid), FieldValue.delete());
+      return null;
+    });
+    if (emptiedTeam) await db.recursiveDelete(emptiedTeam.collection('scores'));
+    logger.info('Removed from team after losing confirmed status', { eventId, uid, teamDeleted: !!emptiedTeam });
+  },
+);
+
+/** Teams store their members' names, so keep them current when someone renames themselves. */
+exports.syncTeamMemberName = onDocumentUpdated({ document: 'users/{uid}', region: REGION }, async (change) => {
+  const name = change.data.after.data().name;
+  if (!name || name === change.data.before.data().name) return;
+  const { uid } = change.params;
+  const teams = await db.collectionGroup('projects').where('memberIds', 'array-contains', uid).get();
+  await Promise.all(teams.docs.map((team) => team.ref.update(new FieldPath('members', uid), name)));
+});
 
 /**
  * The "Confirm my spot" link. GET shows a page with a Confirm button and changes nothing, because

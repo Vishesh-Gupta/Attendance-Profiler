@@ -55,6 +55,14 @@ service cloud.firestore {
       return today() - 1 <= get(eventPath(eventId)).data.startEpochDay - 14;
     }
 
+    // The check-in desk opens the day before an event starts and closes when it ends.
+    // Keep in sync with Event.checkInOpen in the app. One day of slack for time zones.
+    function checkInOpen(eventId) {
+      let event = get(eventPath(eventId)).data;
+      return today() + 1 >= event.startEpochDay - 1
+        && event.get('endEpochDay', event.startEpochDay) >= today() - 1;
+    }
+
     function eventNotOver(eventId) {
       let event = get(eventPath(eventId)).data;
       return event.get('endEpochDay', event.startEpochDay) >= today() - 1;
@@ -85,24 +93,35 @@ service cloud.firestore {
     match /events/{eventId} {
       allow read: if signedIn();
 
+      function eventFields(e) {
+        return shortText(e.name, 1)
+          && shortText(e.location, 0)
+          && text(e.description, 0, 2000)
+          && e.startEpochDay is int
+          && e.endEpochDay is int
+          && e.endEpochDay >= e.startEpochDay
+          && e.endEpochDay - e.startEpochDay <= 31;
+      }
+
       allow create: if isOrganizer()
         && request.resource.data.keys().hasOnly(
           ['name', 'location', 'description', 'startEpochDay', 'endEpochDay', 'createdBy', 'createdAt'])
-        && shortText(request.resource.data.name, 1)
-        && shortText(request.resource.data.location, 0)
-        && text(request.resource.data.description, 0, 2000)
-        && request.resource.data.startEpochDay is int
-        && request.resource.data.endEpochDay is int
-        && request.resource.data.endEpochDay >= request.resource.data.startEpochDay
-        && request.resource.data.endEpochDay - request.resource.data.startEpochDay <= 31
+        && eventFields(request.resource.data)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.createdAt == request.time;
+
+      // Organizers fix details or move the dates. The team deadline moves with the start date.
+      allow update: if isOrganizer()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+          ['name', 'location', 'description', 'startEpochDay', 'endEpochDay'])
+        && eventFields(request.resource.data);
 
       allow delete: if isOrganizer();
 
       // Document id is the attendee's uid, so each person checks in at most once per event.
       match /checkIns/{userId} {
         allow create: if canCheckIn()
+          && checkInOpen(eventId)
           && exists(userPath(userId))
           && (get(userPath(userId)).data.role != 'PARTICIPANT' || isConfirmed(eventId, userId))
           && request.resource.data.keys().hasOnly(['userId', 'checkedInAt', 'checkedInBy', 'method'])

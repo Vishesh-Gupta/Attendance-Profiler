@@ -45,9 +45,19 @@ data class Event(
     /** True until the team deadline has passed. After it, teams are locked and nobody accepted can back out. */
     fun teamsOpen(todayEpochDay: Long): Boolean = todayEpochDay <= teamDeadlineEpochDay
 
+    /** First day the check-in desk is open: the day before the event, for early badge pickup. */
+    val checkInOpensEpochDay: Long get() = startEpochDay - CHECK_IN_EARLY_DAYS
+
+    /** People can be checked in from [checkInOpensEpochDay] until the event ends. */
+    fun checkInOpen(todayEpochDay: Long): Boolean = todayEpochDay in checkInOpensEpochDay..endEpochDay
+
     companion object {
         /** Keep in sync with firebase/firestore.rules (beforeTeamDeadline) and functions/emails.js. */
         const val TEAM_LOCK_DAYS = 14L
+        /** Keep in sync with firebase/firestore.rules (checkInOpen). */
+        const val CHECK_IN_EARLY_DAYS = 1L
+        /** Keep in sync with firebase/firestore.rules (eventFields). */
+        const val MAX_EXTRA_DAYS = 31L
     }
 }
 

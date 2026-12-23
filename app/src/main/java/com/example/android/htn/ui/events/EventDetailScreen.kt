@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
@@ -65,6 +66,7 @@ import com.example.android.htn.ui.formatEventDates
 import com.example.android.htn.ui.rememberApp
 import com.example.android.htn.ui.todayEpochDay
 import java.text.DateFormat
+import java.time.LocalDate
 import java.util.Date
 
 @Composable
@@ -87,6 +89,7 @@ fun EventDetailScreen(
     val lastScan by vm.lastScan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val scan = rememberQrScanner(onScanned = vm::onScanned, onError = vm::onScanFailed)
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -95,6 +98,9 @@ fun EventDetailScreen(
         topBar = {
             BackTopBar(state.event?.name.orEmpty(), onBack) {
                 if (me.role.canManageEvents && state.event != null) {
+                    IconButton(onClick = { editing = true }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit event")
+                    }
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(Icons.Filled.Delete, contentDescription = "Delete event")
                     }
@@ -131,15 +137,20 @@ fun EventDetailScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    MyStatusCard(
-                        status = state.myStatus,
-                        email = me.email,
-                        checkedIn = state.checkedIn,
-                        upcoming = !eventOver,
-                        canWithdraw = teamsOpen,
-                        onSetRegistered = vm::setRegistered,
-                        onResendEmail = vm::resendConfirmationEmail,
-                    )
+                    // Staff are checked in without applying, so only participants (and anyone who
+                    // applied before becoming staff) see the application card.
+                    if (me.role == Role.PARTICIPANT || state.myStatus != null || state.checkedIn) {
+                        MyStatusCard(
+                            status = state.myStatus,
+                            email = me.email,
+                            checkedIn = state.checkedIn,
+                            upcoming = !eventOver,
+                            canWithdraw = teamsOpen,
+                            onTeam = state.myTeam != null,
+                            onSetRegistered = vm::setRegistered,
+                            onResendEmail = vm::resendConfirmationEmail,
+                        )
+                    }
                     if (me.role.canSeeEveryone) {
                         ApplicationsCard(state.applications.values.groupingBy { it }.eachCount(), onOpenApplications)
                     }
@@ -160,6 +171,7 @@ fun EventDetailScreen(
                     }
                     if (me.role.canCheckIn) {
                         CheckInDesk(
+                            event,
                             lastScan,
                             canApprove = me.role.canSeeEveryone,
                             onScan = scan,
@@ -169,16 +181,31 @@ fun EventDetailScreen(
                     }
                 }
             }
-            if (me.role.canCheckIn) manualCheckIn(state, canApprove = me.role.canSeeEveryone, vm)
+            if (me.role.canCheckIn && event.checkInOpen(todayEpochDay())) {
+                manualCheckIn(state, canApprove = me.role.canSeeEveryone, vm)
+            }
             if (me.role.canCheckIn) attendance(state, me, vm, onOpenPerson)
         }
+    }
+
+    val editable = state.event
+    if (editing && editable != null) {
+        EventDialog(
+            existing = editable,
+            initialDate = LocalDate.ofEpochDay(editable.startEpochDay),
+            onDismiss = { editing = false },
+            onSave = { name, location, description, start, end ->
+                editing = false
+                vm.updateEvent(name, location, description, start, end)
+            },
+        )
     }
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete event?") },
-            text = { Text("All registrations and check-ins for this event will be removed for everyone.") },
+            text = { Text("All applications, check-ins, teams, scores and results for this event will be removed for everyone.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -197,6 +224,7 @@ private fun MyStatusCard(
     checkedIn: Boolean,
     upcoming: Boolean,
     canWithdraw: Boolean,
+    onTeam: Boolean,
     onSetRegistered: (Boolean) -> Unit,
     onResendEmail: () -> Unit,
 ) {
@@ -258,7 +286,12 @@ private fun MyStatusCard(
         AlertDialog(
             onDismissRequest = { confirmWithdraw = false },
             title = { Text("Withdraw application?") },
-            text = { Text("If you apply again, you'll go back to the review queue.") },
+            text = {
+                Text(
+                    "If you apply again, you'll go back to the review queue." +
+                        if (onTeam) " You'll also be removed from your team." else ""
+                )
+            },
             confirmButton = {
                 TextButton(onClick = { confirmWithdraw = false; onSetRegistered(false) }) { Text("Withdraw") }
             },
@@ -337,6 +370,7 @@ private fun ProjectsCard(count: Int, role: Role, onOpen: () -> Unit) {
 
 @Composable
 private fun CheckInDesk(
+    event: Event,
     lastScan: ScanOutcome?,
     canApprove: Boolean,
     onScan: () -> Unit,
@@ -345,6 +379,14 @@ private fun CheckInDesk(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Check-in desk", style = MaterialTheme.typography.titleMedium)
+        val today = todayEpochDay()
+        if (!event.checkInOpen(today)) {
+            Text(
+                if (event.isOver(today)) "This event has ended, so check-in is closed."
+                else "Check-in opens on ${formatEpochDay(event.checkInOpensEpochDay)}, the day before the event starts."
+            )
+            return@Column
+        }
         lastScan?.let { ScanResultCard(it, canApprove, onDismiss, onApproveAndCheckIn) }
         Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
             Text(if (lastScan == null) "Scan QR pass" else "Scan next")

@@ -42,7 +42,8 @@ Everyone signs up as a **participant**. Organizers promote people from the perso
 - **Events: list or calendar.** The calendar is a month grid with a dot on days that have events.
   Multi-day events (like a hackathon weekend) appear on every day they span. Tap a day to see its
   events. Organizers can tap + to create an event starting on the selected day, then pick its
-  dates from a calendar.
+  dates from a calendar. They can edit an event's details and dates later from the event page (the
+  team deadline moves with the start date).
 - **Applications**: registering for an event is an application that organizers review by hand.
   1. People **apply**. Their status shows on the event page.
   2. Organizers open **Applications** from the event page and **approve, waitlist or decline**.
@@ -68,9 +69,12 @@ Everyone signs up as a **participant**. Organizers promote people from the perso
   - Applicants can withdraw ("I can't make it" once confirmed), and applying again puts them back
     in the queue. **Approved and confirmed people can't withdraw in the final 14 days before the
     event.** Pending applicants still can, and organizers can still remove anyone.
+  - Anyone who stops being confirmed (they withdraw, or an organizer changes or removes their
+    application) is taken off their team automatically. A team left with nobody is deleted.
 - **QR check-in desk** (volunteers and organizers): scan someone's pass, or search for them by name
   if they don't have their phone. A large green, amber or red card shows the result. Each person can
-  only check in once per event.
+  only check in once per event. The desk opens the day before an event starts (for early badge
+  pickup) and closes when the event ends.
 - **Teams**: everyone registers with their own account, then builds a project together. Teams can
   form as soon as people confirm their spot; nobody has to wait for check-in. One teammate creates
   the team project and gets a **team code** (like `ABCDE-FGHJK`) with a QR code and a Share button.
@@ -165,8 +169,9 @@ changing a team updates the project and these records together.
      cd firebase
      npx firebase ext:install firebase/firestore-send-email
      ```
-6. Deploy the security rules, indexes and the email functions (`onRegistrationDecision` sends
-   emails; `confirmAttendance` is the page behind the "Confirm my spot" button):
+6. Deploy the security rules, indexes and the Cloud Functions (`onRegistrationDecision` sends
+   emails; `confirmAttendance` is the page behind the "Confirm my spot" button;
+   `removeFromTeamWhenUnconfirmed` and `syncTeamMemberName` keep teams consistent):
    ```
    cd firebase
    npm install && (cd functions && npm install)
