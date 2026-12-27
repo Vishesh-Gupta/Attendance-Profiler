@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -166,18 +165,12 @@ fun clearTopBarColors() = TopAppBarDefaults.topAppBarColors(
 @Composable
 private fun isDark() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-/** The fill of the app's standard card: frosted, so the backdrop tints it slightly. */
+/** The fill of the app's standard card: close to the backdrop's own colour, so it reads as moulded from it. */
 @Composable
-fun glassColor(): Color {
-    val scheme = MaterialTheme.colorScheme
-    return if (isDark()) scheme.surfaceContainerHigh.copy(alpha = 0.78f) else scheme.surfaceContainerLowest.copy(alpha = 0.78f)
-}
-
-@Composable
-fun glassBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+fun glassColor(): Color = neuColors().surface
 
 /**
- * The one card style used throughout: frosted, softly outlined, and it eases in when it appears.
+ * The one card style used throughout: raised softly out of the backdrop, and it eases in when it appears.
  * Pass [colors] for a card that carries meaning in its colour, and [watermark] for a large faint
  * icon in the corner that says what the card is about.
  */
@@ -191,7 +184,6 @@ fun AppCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cardColors = colors ?: CardDefaults.cardColors(containerColor = glassColor(), contentColor = MaterialTheme.colorScheme.onSurface)
-    val border = if (colors == null) glassBorder() else null
     val body: @Composable ColumnScope.() -> Unit = {
         if (watermark == null) content()
         else Box {
@@ -206,8 +198,9 @@ fun AppCard(
             Column(content = content)
         }
     }
-    if (onClick != null) Card(onClick = onClick, modifier = modifier.appear(), shape = shape, colors = cardColors, border = border, content = body)
-    else Card(modifier = modifier.appear(), shape = shape, colors = cardColors, border = border, content = body)
+    val raised = modifier.appear().neuRaised(shape)
+    if (onClick != null) Card(onClick = onClick, modifier = raised, shape = shape, colors = cardColors, content = body)
+    else Card(modifier = raised, shape = shape, colors = cardColors, content = body)
 }
 
 /** A list row in the standard card style, so lists match the cards around them. */
@@ -222,10 +215,10 @@ fun AppListItem(
     highlighted: Boolean = false,
 ) {
     Surface(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).appear().clip(MaterialTheme.shapes.large).then(modifier),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp).appear().neuRaised(MaterialTheme.shapes.large, elevation = 5.dp)
+            .clip(MaterialTheme.shapes.large).then(modifier),
         shape = MaterialTheme.shapes.large,
         color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else glassColor(),
-        border = if (highlighted) null else glassBorder(),
     ) {
         ListItem(
             headlineContent = headlineContent,

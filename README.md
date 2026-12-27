@@ -216,7 +216,9 @@ Every screen shares one look, defined in `ui/components/Surfaces.kt`:
 
 - **Backdrop:** a wash of the theme's colours with large, slowly turning watermark shapes
   (`AppBackground`), visible through transparent scaffolds (`AppScaffold`).
-- **Cards and rows:** one frosted, outlined style (`AppCard`, `AppListItem`), with an optional
+- **Cards and rows:** one soft, moulded (neumorphic) style (`AppCard`, `AppListItem`): surfaces
+  look raised out of the backdrop, with a highlight on one side and a tinted shadow on the other,
+  and wells, dials and bars look pressed in (`ui/components/Neumorphic.kt`). Cards can carry a
   watermark icon in the corner. Coloured cards are reserved for status.
 - **Pictures:** there are no bundled images. Each event gets generated cover art (`CoverArt`) and
   empty and welcome screens get an `Illustration`, both built from Material shapes in theme colours.

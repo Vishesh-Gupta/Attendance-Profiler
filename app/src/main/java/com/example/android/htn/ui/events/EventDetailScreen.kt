@@ -576,12 +576,12 @@ private fun LazyListScope.attendance(
                 Text("${state.arrivals.size} checked in")
                 return@Column
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("Checked in", "${summary.checkedIn}", Modifier.weight(1f), emphasized = true)
-                StatCard("Confirmed", "${summary.registered}", Modifier.weight(1f))
-                StatCard("Not arrived", "${summary.notYetArrived}", Modifier.weight(1f))
+            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCard("Checked in", "${summary.checkedIn}", Modifier.weight(1f), emphasized = true, icon = Icons.Filled.Check)
+                StatCard("Confirmed", "${summary.registered}", Modifier.weight(1f), icon = Icons.Filled.Email)
+                StatCard("Not arrived", "${summary.notYetArrived}", Modifier.weight(1f), icon = Icons.Filled.DateRange)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCard("First-timers", "${summary.firstTimers}", Modifier.weight(1f))
                 StatCard("Returning", "${summary.returning}", Modifier.weight(1f))
                 StatCard("Staff in", "${summary.walkIns}", Modifier.weight(1f))

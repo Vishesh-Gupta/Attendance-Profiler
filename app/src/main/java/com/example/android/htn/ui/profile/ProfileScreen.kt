@@ -1,5 +1,12 @@
 package com.example.android.htn.ui.profile
 
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.android.htn.ui.components.BreakdownBar
+import com.example.android.htn.ui.components.NeuIconButton
 import com.example.android.htn.data.ThemeMode
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedButton
@@ -106,7 +113,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /** Role-specific numbers shown on the profile; each role only loads data it is allowed to read. */
-private data class RoleStats(val cards: List<Pair<String, String>>, val action: String?)
+private data class RoleStats(
+    val cards: List<Stat>,
+    val action: String?,
+    /** For organizers: everyone with an account, split by role. */
+    val people: List<Pair<String, Int>>? = null,
+)
+
+private data class Stat(val label: String, val value: String, val icon: ImageVector)
 
 /** The event the home screen leads with, and where this person stands with it. */
 private data class NextUp(val event: Event, val status: RegistrationStatus?, val checkedIn: Boolean)
@@ -169,10 +183,8 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
                             )
                             Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
-                        IconButton(onClick = { app.authRepository.signOut() }) {
-                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign out")
-                        }
+                        NeuIconButton(Icons.Filled.Settings, "Settings", onClick = { showSettings = true })
+                        NeuIconButton(Icons.AutoMirrored.Filled.ExitToApp, "Sign out", onClick = { app.authRepository.signOut() })
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RoleBadge(me.role)
@@ -218,12 +230,16 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
 private fun roleStats(repository: AttendanceRepository, me: UserProfile): Flow<RoleStats> =
     when (me.role) {
         Role.PARTICIPANT -> repository.projectsOf(me.uid).map {
-            RoleStats(listOf("Team projects" to "${it.size}"), action = "projects")
+            RoleStats(listOf(Stat("Team projects", "${it.size}", Icons.Filled.Star)), action = "projects")
         }
         Role.JUDGE -> combine(repository.assignedProjects(me.uid), repository.scoresBy(me.uid)) { projects, scores ->
             val progress = Judging.progress(me.uid, projects, scores)
             RoleStats(
-                listOf("Assigned" to "${progress.total}", "Scored" to "${progress.scored}", "Left to score" to "${progress.remaining}"),
+                listOf(
+                    Stat("Assigned", "${progress.total}", Icons.Filled.Star),
+                    Stat("Scored", "${progress.scored}", Icons.Filled.Check),
+                    Stat("Left to score", "${progress.remaining}", Icons.Filled.Edit),
+                ),
                 action = "projects",
             )
         }
@@ -232,7 +248,13 @@ private fun roleStats(repository: AttendanceRepository, me: UserProfile): Flow<R
             val zone = ZoneId.systemDefault()
             val today = LocalDate.now(zone)
             val todayCount = mine.count { java.time.Instant.ofEpochMilli(it.checkedInAt).atZone(zone).toLocalDate() == today }
-            RoleStats(listOf("People you checked in" to "${mine.size}", "Today" to "$todayCount"), action = "events")
+            RoleStats(
+                listOf(
+                    Stat("People you checked in", "${mine.size}", Icons.Filled.Person),
+                    Stat("Today", "$todayCount", Icons.Filled.DateRange),
+                ),
+                action = "events",
+            )
         }
         Role.ORGANIZER -> combine(repository.users(), repository.events(), repository.allCheckIns(), repository.allProjects()) {
                 users, events, checkIns, projects ->
@@ -240,15 +262,17 @@ private fun roleStats(repository: AttendanceRepository, me: UserProfile): Flow<R
             val byRole = users.groupingBy { it.role }.eachCount()
             RoleStats(
                 listOf(
-                    "People" to "${users.size}",
-                    "Participants" to "${byRole[Role.PARTICIPANT] ?: 0}",
-                    "Judges" to "${byRole[Role.JUDGE] ?: 0}",
-                    "Volunteers" to "${byRole[Role.VOLUNTEER] ?: 0}",
-                    "Upcoming events" to "${events.count { !it.isOver(today) }}",
-                    "Check-ins" to "${checkIns.size}",
-                    "Projects" to "${projects.size}",
+                    Stat("Upcoming events", "${events.count { !it.isOver(today) }}", Icons.Filled.DateRange),
+                    Stat("Check-ins", "${checkIns.size}", Icons.Filled.Check),
+                    Stat("Projects", "${projects.size}", Icons.Filled.Star),
                 ),
                 action = "people",
+                people = listOf(
+                    "participants" to (byRole[Role.PARTICIPANT] ?: 0),
+                    "judges" to (byRole[Role.JUDGE] ?: 0),
+                    "volunteers" to (byRole[Role.VOLUNTEER] ?: 0),
+                    "organizers" to (byRole[Role.ORGANIZER] ?: 0),
+                ),
             )
         }
     }
@@ -265,17 +289,33 @@ private fun RoleSection(role: Role, stats: RoleStats, onOpenTab: (String) -> Uni
             },
             style = MaterialTheme.typography.titleMedium,
         )
-        stats.cards.chunked(3).forEachIndexed { rowIndex, row ->
+        stats.people?.let { people ->
+            AppCard(Modifier.fillMaxWidth().padding(bottom = 6.dp), watermark = Icons.Filled.Person) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${people.sumOf { it.second }}", style = MaterialTheme.typography.displaySmall)
+                        Text(
+                            "people with an account",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    BreakdownBar(people)
+                }
+            }
+        }
+        stats.cards.chunked(3).forEach { row ->
             // Equal heights, so a label that wraps doesn't leave its neighbours short.
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEachIndexed { index, (label, value) ->
-                    StatCard(label, value, Modifier.weight(1f).fillMaxHeight(), emphasized = rowIndex == 0 && index == 0)
+            Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { stat ->
+                    StatCard(stat.label, stat.value, Modifier.weight(1f).fillMaxHeight(), icon = stat.icon)
                 }
                 repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
         stats.action?.let { route ->
-            OutlinedButton(onClick = { onOpenTab(route) }) {
+            FilledTonalButton(onClick = { onOpenTab(route) }, modifier = Modifier.padding(top = 4.dp)) {
                 Text(
                     when (role) {
                         Role.PARTICIPANT -> "My projects"

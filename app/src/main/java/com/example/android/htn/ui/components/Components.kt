@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.components
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxScope
@@ -87,27 +88,73 @@ fun LoadingBox(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
 }
 
-/** A headline number with its label; numbers count up into place. [emphasized] picks out the one to look at first. */
+/**
+ * A headline number with its label, as a raised tile; numbers count up into place. [icon] sits in
+ * a pressed-in well, and [emphasized] picks out the tile to look at first.
+ */
 @Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier, emphasized: Boolean = false) {
+fun StatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    icon: ImageVector? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     val digits = value.takeWhile { it.isDigit() }
     val target = digits.toIntOrNull()
     val counted = remember { Animatable(0f) }
     LaunchedEffect(target) { if (target != null) counted.animateTo(target.toFloat(), tween(700)) }
+    val shape = MaterialTheme.shapes.large
     Surface(
-        modifier = modifier.appear(),
-        shape = MaterialTheme.shapes.large,
+        modifier = modifier.appear().neuRaised(shape),
+        shape = shape,
         color = if (emphasized) scheme.primaryContainer else glassColor(),
         contentColor = if (emphasized) scheme.onPrimaryContainer else scheme.onSurface,
-        border = if (emphasized) null else glassBorder(),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            icon?.let {
+                NeuWell(Modifier.padding(bottom = 6.dp).size(36.dp)) { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) }
+            }
             Text(
                 if (target == null) value else "${counted.value.roundToInt()}${value.drop(digits.length)}",
                 style = MaterialTheme.typography.headlineMedium,
             )
             Text(label, style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+        }
+    }
+}
+
+/**
+ * How a total splits into parts: a bar pressed into the surface, filled in the parts' colours,
+ * with a legend underneath.
+ */
+@Composable
+fun BreakdownBar(parts: List<Pair<String, Int>>, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.primary.copy(alpha = 0.4f))
+    val total = parts.sumOf { it.second }
+    val grown = remember { Animatable(0f) }
+    LaunchedEffect(total) { grown.animateTo(1f, tween(800)) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        NeuWell(Modifier.fillMaxWidth().height(18.dp), shape = CircleShape) {
+            Row(Modifier.fillMaxSize().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (total > 0) {
+                    parts.forEachIndexed { index, (_, count) ->
+                        if (count > 0) Box(Modifier.weight(count.toFloat()).fillMaxHeight().background(colors[index % colors.size], CircleShape))
+                    }
+                    // Grows in from the left.
+                    if (grown.value < 1f) Box(Modifier.weight(total * (1f - grown.value) / grown.value.coerceAtLeast(0.02f)))
+                }
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            parts.forEachIndexed { index, (label, count) ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(8.dp).background(colors[index % colors.size], CircleShape))
+                    Text("$count $label", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
         }
     }
 }
@@ -211,7 +258,12 @@ fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
         .let { parts -> (parts.take(1) + parts.drop(1).takeLast(1)).joinToString("") { it.take(1).uppercase() } }
         .ifEmpty { "?" }
     val (container, content) = accentFor(name.trim().lowercase())
-    Surface(modifier = modifier.size(size), shape = CircleShape, color = container, contentColor = content) {
+    Surface(
+        modifier = modifier.size(size).neuRaised(CircleShape, elevation = if (size >= 56.dp) 6.dp else 3.dp),
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 initials,
@@ -299,9 +351,11 @@ fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, size: Dp = 96.dp
     LaunchedEffect(rate) { swept.animateTo(rate.toFloat().coerceIn(0f, 1f) * 360f, tween(900)) }
     val sweep = swept.value
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
-            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(track, 0f, 360f, useCenter = false, style = stroke)
+        // A dial pressed into the card, with the progress running round its rim.
+        NeuWell(Modifier.fillMaxSize()) {}
+        Canvas(Modifier.fillMaxSize().padding(9.dp)) {
+            val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(track.copy(alpha = 0.5f), 0f, 360f, useCenter = false, style = stroke)
             if (sweep > 0f) drawArc(fill, -90f, sweep, useCenter = false, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -381,7 +435,7 @@ fun ProfileStats(profile: AttendanceProfile) {
                 }
             }
         }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Current streak", "${profile.currentStreak}", Modifier.weight(1f).fillMaxHeight(), emphasized = profile.currentStreak > 1)
             StatCard("Longest streak", "${profile.longestStreak}", Modifier.weight(1f).fillMaxHeight())
             StatCard("No-shows", "${profile.noShows}", Modifier.weight(1f).fillMaxHeight())
