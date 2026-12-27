@@ -1,5 +1,7 @@
 package com.example.android.htn.ui.events
 
+import com.example.android.htn.ui.components.StatGrid
+import com.example.android.htn.ui.components.StatItem
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.ui.Alignment
@@ -576,16 +578,17 @@ private fun LazyListScope.attendance(
                 Text("${state.arrivals.size} checked in")
                 return@Column
             }
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Checked in", "${summary.checkedIn}", Modifier.weight(1f), emphasized = true, icon = Icons.Filled.Check)
-                StatCard("Confirmed", "${summary.registered}", Modifier.weight(1f), icon = Icons.Filled.Email)
-                StatCard("Not arrived", "${summary.notYetArrived}", Modifier.weight(1f), icon = Icons.Filled.DateRange)
-            }
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("First-timers", "${summary.firstTimers}", Modifier.weight(1f))
-                StatCard("Returning", "${summary.returning}", Modifier.weight(1f))
-                StatCard("Staff in", "${summary.walkIns}", Modifier.weight(1f))
-            }
+            StatGrid(
+                listOf(
+                    StatItem("Checked in", "${summary.checkedIn}", Icons.Filled.Check, emphasized = true),
+                    StatItem("Confirmed", "${summary.registered}", Icons.Filled.Email),
+                    StatItem("Not arrived", "${summary.notYetArrived}", Icons.Filled.DateRange),
+                    StatItem("First-timers", "${summary.firstTimers}"),
+                    StatItem("Returning", "${summary.returning}"),
+                    StatItem("Staff in", "${summary.walkIns}"),
+                ),
+                Modifier.padding(vertical = 4.dp),
+            )
             if (summary.byRole.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     summary.byRole.toSortedMap().forEach { (role, count) ->
@@ -603,8 +606,12 @@ private fun LazyListScope.attendance(
             leadingContent = { Avatar(arrival.user?.name.orEmpty()) },
             headlineContent = { Text(arrival.user?.name ?: "Unknown") },
             supportingContent = {
-                Text(listOfNotNull(arrival.user?.role?.label, arrival.user?.organization?.takeIf { it.isNotBlank() })
-                    .joinToString(" · "))
+                Text(
+                    listOfNotNull(arrival.user?.role?.label, arrival.user?.organization?.takeIf { it.isNotBlank() })
+                        .joinToString(" · "),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
             overlineContent = { Text("$time · ${if (arrival.checkIn.method == CheckInMethod.QR) "QR" else "Manual"}") },
             trailingContent = if (me.role.canCheckIn) {

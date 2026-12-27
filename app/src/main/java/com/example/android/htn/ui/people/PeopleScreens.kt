@@ -132,12 +132,16 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
                     AppListItem(
                         leadingContent = { Avatar(user.name) },
                         headlineContent = { Text(user.name) },
+                        // The badge sits under the text, not beside it, so a narrow screen or large
+                        // text doesn't squeeze the details into a sliver.
                         supportingContent = {
-                            Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +
-                                "${percent(profile.attendanceRate)} attendance" +
-                                if (profile.noShows > 0) " · ${profile.noShows} no-show(s)" else "")
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +
+                                    "${percent(profile.attendanceRate)} attendance" +
+                                    if (profile.noShows > 0) " · ${profile.noShows} no-show(s)" else "")
+                                TierBadge(profile.tier)
+                            }
                         },
-                        trailingContent = { TierBadge(profile.tier) },
                         modifier = Modifier.clickable { onOpenPerson(user.uid) },
                     )
                 }

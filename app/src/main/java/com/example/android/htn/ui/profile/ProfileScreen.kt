@@ -1,5 +1,7 @@
 package com.example.android.htn.ui.profile
 
+import com.example.android.htn.ui.components.StatGrid
+import com.example.android.htn.ui.components.StatItem
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Check
@@ -181,7 +183,7 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         NeuIconButton(Icons.Filled.Settings, "Settings", onClick = { showSettings = true })
                         NeuIconButton(Icons.AutoMirrored.Filled.ExitToApp, "Sign out", onClick = { app.authRepository.signOut() })
@@ -268,10 +270,10 @@ private fun roleStats(repository: AttendanceRepository, me: UserProfile): Flow<R
                 ),
                 action = "people",
                 people = listOf(
-                    "participants" to (byRole[Role.PARTICIPANT] ?: 0),
-                    "judges" to (byRole[Role.JUDGE] ?: 0),
-                    "volunteers" to (byRole[Role.VOLUNTEER] ?: 0),
-                    "organizers" to (byRole[Role.ORGANIZER] ?: 0),
+                    "participant" to (byRole[Role.PARTICIPANT] ?: 0),
+                    "judge" to (byRole[Role.JUDGE] ?: 0),
+                    "volunteer" to (byRole[Role.VOLUNTEER] ?: 0),
+                    "organizer" to (byRole[Role.ORGANIZER] ?: 0),
                 ),
             )
         }
@@ -305,15 +307,7 @@ private fun RoleSection(role: Role, stats: RoleStats, onOpenTab: (String) -> Uni
                 }
             }
         }
-        stats.cards.chunked(3).forEach { row ->
-            // Equal heights, so a label that wraps doesn't leave its neighbours short.
-            Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { stat ->
-                    StatCard(stat.label, stat.value, Modifier.weight(1f).fillMaxHeight(), icon = stat.icon)
-                }
-                repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
-            }
-        }
+        StatGrid(stats.cards.map { StatItem(it.label, it.value, it.icon) }, Modifier.padding(vertical = 4.dp))
         stats.action?.let { route ->
             FilledTonalButton(onClick = { onOpenTab(route) }, modifier = Modifier.padding(top = 4.dp)) {
                 Text(

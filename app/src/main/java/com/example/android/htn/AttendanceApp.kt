@@ -34,8 +34,15 @@ class AttendanceApp : Application() {
                     .build(),
             )
         }
+        // Firebase only accepts this once per process, and tests create the application more than once.
+        if (emulatorsConfigured) return
+        emulatorsConfigured = true
         FirebaseFirestore.getInstance().useEmulator(host, 8080)
         FirebaseAuth.getInstance().useEmulator(host, 9099)
+    }
+
+    private companion object {
+        var emulatorsConfigured = false
     }
 
     val themeSettings: ThemeSettings by lazy { ThemeSettings(this) }

@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.foundation.layout.FlowRow
 import com.example.android.htn.ui.components.AppScaffold
 import com.example.android.htn.ui.components.AppCard
 import androidx.compose.ui.Alignment
@@ -205,10 +206,8 @@ private fun ApplicantCard(applicant: Applicant, onDecide: (RegistrationStatus) -
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(emailStatus(reg), style = MaterialTheme.typography.bodySmall)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            // Wraps onto more lines rather than running off the edge of the card.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RegistrationStatus.entries.filter { it != reg.status && it != RegistrationStatus.PENDING }.forEach {
                     OutlinedButton(onClick = { onDecide(it) }) { Text(decisionVerb(it)) }
                 }

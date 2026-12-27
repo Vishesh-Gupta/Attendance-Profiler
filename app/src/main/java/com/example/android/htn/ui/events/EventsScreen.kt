@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.foundation.layout.FlowRow
 import com.example.android.htn.ui.components.AppScaffold
 import com.example.android.htn.ui.components.AppCard
 import com.example.android.htn.ui.components.AppTopBar
@@ -262,7 +263,7 @@ private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
 @Composable
 private fun EventPills(row: EventRow) {
     if (!row.checkedIn && row.application == null && row.checkedInCount == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val status = LocalStatusColors.current
         when {
             row.checkedIn -> Pill("Checked in", container = status.successContainer,

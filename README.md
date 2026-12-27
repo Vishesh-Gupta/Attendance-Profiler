@@ -277,6 +277,20 @@ link and creates a team; and the organizer checks them in. It runs on the JVM wi
 it needs no device, and saves a screenshot of each step to `app/build/flow-screenshots/`. The camera
 QR scanner isn't covered: it needs Google Play services on a real device.
 
+### Sample data
+
+`npm run seed` (in `firebase/`, with the emulators running) fills them with a realistic amount of
+made-up data: 48 accounts across all four roles, 13 events from last year to next year, applications
+in every state, check-ins, teams, scores and published results. It deliberately includes awkward
+content, such as very long names and titles, names in other scripts, and events with nothing filled
+in. Every account's password is `password123`; `organizer@demo.test`, `ada@demo.test`,
+`judge@demo.test` and `volunteer@demo.test` are good ones to start with.
+
+`npm run test:screens` seeds the emulators and then walks every screen as each role, once on a
+typical phone and once on a small phone with large text, saving screenshots to
+`app/build/flow-screenshots/seeded/`. It fails if a screen can't be reached; the screenshots are for
+checking by eye that nothing is cut off or squeezed.
+
 ## Continuous integration
 
 GitHub Actions runs on every pull request and on every push to `main`:

@@ -1,5 +1,11 @@
 package com.example.android.htn.ui.components
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -71,7 +77,7 @@ import com.example.android.htn.ui.percent
 @Composable
 fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
     TopAppBar(
-        title = { Text(title, maxLines = 1) },
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -125,6 +131,30 @@ fun StatCard(
     }
 }
 
+/** One tile of a [StatGrid]. */
+data class StatItem(val label: String, val value: String, val icon: ImageVector? = null, val emphasized: Boolean = false)
+
+/**
+ * Stat tiles laid out three to a row, or two where the screen is narrow or the text is large, so
+ * labels have room and never break in the middle of a word.
+ */
+@Composable
+fun StatGrid(stats: List<StatItem>, modifier: Modifier = Modifier) {
+    // Measured against the room actually available, not the screen.
+    BoxWithConstraints(modifier) {
+        val columns = if (maxWidth / LocalDensity.current.fontScale < 300.dp) 2 else 3
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            stats.chunked(columns).forEach { row ->
+                // Equal heights, so a label that wraps doesn't leave its neighbours short.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { StatCard(it.label, it.value, Modifier.weight(1f).fillMaxHeight(), it.emphasized, it.icon) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 /**
  * How a total splits into parts: a bar pressed into the surface, filled in the parts' colours,
  * with a legend underneath.
@@ -152,7 +182,8 @@ fun BreakdownBar(parts: List<Pair<String, Int>>, modifier: Modifier = Modifier) 
             parts.forEachIndexed { index, (label, count) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(8.dp).background(colors[index % colors.size], CircleShape))
-                    Text("$count $label", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
+                    // Labels are singular ("judge"); add the plural for anything but one.
+                    Text("$count $label${if (count == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
             }
         }
@@ -182,7 +213,7 @@ fun Pill(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(14.dp)) }
-            Text(text, style = MaterialTheme.typography.labelMedium)
+            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -310,31 +341,41 @@ fun HeroCard(
 @Composable
 fun StepTracker(steps: List<String>, done: Int, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    // Every step gets the same width, so labels stay under their own dot at any text size.
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         steps.forEachIndexed { index, label ->
             val finished = index < done
-            if (index > 0) {
-                Box(
-                    Modifier.weight(1f).padding(top = 11.dp, start = 4.dp, end = 4.dp).height(2.dp)
-                        .background(if (finished) scheme.primary else scheme.primary.copy(alpha = 0.2f), CircleShape),
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (finished) scheme.primary else scheme.primary.copy(alpha = 0.12f),
-                    contentColor = if (finished) scheme.onPrimary else LocalContentColor.current,
-                    modifier = Modifier.size(24.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (finished) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        else Text("${index + 1}", style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth().height(24.dp), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // The connecting line runs from the previous dot to this one and on to the next.
+                        val before = if (finished) scheme.primary else scheme.primary.copy(alpha = 0.2f)
+                        val after = if (index + 1 < done) scheme.primary else scheme.primary.copy(alpha = 0.2f)
+                        Box(Modifier.weight(1f).height(2.dp).background(if (index == 0) Color.Transparent else before))
+                        Spacer(Modifier.size(28.dp))
+                        Box(Modifier.weight(1f).height(2.dp).background(if (index == steps.lastIndex) Color.Transparent else after))
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = if (finished) scheme.primary else scheme.primary.copy(alpha = 0.12f),
+                        contentColor = if (finished) scheme.onPrimary else LocalContentColor.current,
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (finished) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            else Text("${index + 1}", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
                     }
                 }
+                // Four labels share one row, so each shrinks to fit its share at large text sizes.
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
                     color = LocalContentColor.current.copy(alpha = if (finished) 1f else 0.7f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -343,7 +384,9 @@ fun StepTracker(steps: List<String>, done: Int, modifier: Modifier = Modifier) {
 
 /** Attendance rate as a ring with the percentage in the middle. */
 @Composable
-fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, size: Dp = 96.dp) {
+fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, baseSize: Dp = 96.dp) {
+    // Grows with the phone's text size, so the percentage always fits inside.
+    val size = baseSize * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.primary
     // Sweeps round from empty each time the ring appears.
@@ -435,11 +478,14 @@ fun ProfileStats(profile: AttendanceProfile) {
                 }
             }
         }
-        Row(Modifier.height(IntrinsicSize.Min).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard("Current streak", "${profile.currentStreak}", Modifier.weight(1f).fillMaxHeight(), emphasized = profile.currentStreak > 1)
-            StatCard("Longest streak", "${profile.longestStreak}", Modifier.weight(1f).fillMaxHeight())
-            StatCard("No-shows", "${profile.noShows}", Modifier.weight(1f).fillMaxHeight())
-        }
+        StatGrid(
+            listOf(
+                StatItem("Current streak", "${profile.currentStreak}", emphasized = profile.currentStreak > 1),
+                StatItem("Longest streak", "${profile.longestStreak}"),
+                StatItem("No-shows", "${profile.noShows}"),
+            ),
+            Modifier.padding(vertical = 6.dp),
+        )
         profile.firstSeen?.let {
             Text(
                 "First seen at ${it.name} (${formatEpochDay(it.startEpochDay)})",

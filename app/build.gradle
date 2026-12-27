@@ -52,6 +52,7 @@ android {
                 // Lets the Robolectric flow test save real screenshots.
                 systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
                 systemProperty 'flowScreenshotDir', layout.buildDirectory.dir('flow-screenshots').get().asFile.path
+            systemProperty 'seededData', providers.gradleProperty('seededData').getOrElse('')
                 testLogging { exceptionFormat = 'full' }
             }
         }
