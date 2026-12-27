@@ -1,5 +1,7 @@
 package com.example.android.htn.ui.profile
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -147,7 +149,7 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+    AppScaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -294,15 +296,19 @@ private fun NextUpCard(next: NextUp, me: UserProfile, pending: Int, onOpen: () -
     val event = next.event
     val today = todayEpochDay()
     val statusColors = LocalStatusColors.current
-    HeroCard(accentKey = event.id, onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("NEXT UP", style = MaterialTheme.typography.labelMedium)
+    HeroCard(
+        accentKey = event.id,
+        onClick = onOpen,
+        cover = {
+            Text("NEXT UP", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.TopStart))
             Pill(
                 countdownLabel(event, today),
-                container = MaterialTheme.colorScheme.primary,
-                content = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.align(Alignment.BottomStart),
+                container = MaterialTheme.colorScheme.surface,
+                content = MaterialTheme.colorScheme.onSurface,
             )
-        }
+        },
+    ) {
         Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             listOf(formatEventDates(event), event.location).filter { it.isNotBlank() }.joinToString(" · "),
@@ -353,7 +359,7 @@ private fun NextUpCard(next: NextUp, me: UserProfile, pending: Int, onOpen: () -
 /** The pass as a ticket stub: tap it to show the full-size code. */
 @Composable
 private fun PassCard(me: UserProfile, onClick: () -> Unit) {
-    Card(
+    AppCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -382,7 +388,10 @@ private fun PassCard(me: UserProfile, onClick: () -> Unit) {
 private fun PassDialog(me: UserProfile, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         MaxBrightness()
-        Card(shape = MaterialTheme.shapes.extraLarge) {
+        AppCard(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // The stub: who the pass belongs to.
                 Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {

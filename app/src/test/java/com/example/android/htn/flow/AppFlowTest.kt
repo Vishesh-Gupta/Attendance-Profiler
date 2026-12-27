@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -163,6 +165,12 @@ class AppFlowTest {
 
         // The same account on a phone set to dark mode.
         clickDescribed("Back")
+        click("People")
+        waitFor("Ada Lovelace")
+        shot("people")
+        click("Projects")
+        waitFor("1 project(s)")
+        shot("projects")
         click("Home")
         org.robolectric.RuntimeEnvironment.setQualifiers("+night")
         waitFor("NEXT UP")
@@ -234,13 +242,21 @@ class AppFlowTest {
         settle()
     }
 
+    /** Brings a node fully onto the screen: scrolls plain columns directly, and drags lazy lists up. */
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.performScrollToIfPossible() =
         apply {
             try {
                 performScrollTo()
             } catch (_: AssertionError) {
-                // Not inside a scrolling container, so it's already reachable.
+                val root = compose.onAllNodes(isRoot()).onLast()
+                val screenBottom = root.fetchSemanticsNode().boundsInRoot.bottom
+                repeat(4) {
+                    if (fetchSemanticsNode().boundsInRoot.bottom < screenBottom - 200f) return@repeat
+                    root.performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f, durationMillis = 200) }
+                    steady()
+                }
             }
+            settle()
         }
 
     private fun waitFor(text: String) = waitUntil("\"$text\" on screen") { exists(hasText(text, substring = true)) }

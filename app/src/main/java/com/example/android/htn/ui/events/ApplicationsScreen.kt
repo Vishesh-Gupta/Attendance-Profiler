@@ -1,5 +1,7 @@
 package com.example.android.htn.ui.events
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
 import androidx.compose.ui.Alignment
 import com.example.android.htn.ui.components.StatusPill
 import com.example.android.htn.ui.components.Avatar
@@ -92,11 +94,11 @@ fun ApplicationsScreen(eventId: String, me: UserProfile, onBack: () -> Unit, onO
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(state?.event?.name?.let { "$it applications" }.orEmpty(), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val s = state ?: return@Scaffold LoadingBox(Modifier.padding(padding))
+        val s = state ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
         val counts = s.applicants.groupingBy { it.registration.status }.eachCount()
         val visible = s.applicants.filter { it.registration.status == filter }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -173,7 +175,7 @@ private fun ApplicantCard(applicant: Applicant, onDecide: (RegistrationStatus) -
     val user = applicant.user
     val reg = applicant.registration
     val history = applicant.history
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+    AppCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(user?.name.orEmpty(), size = 48.dp)

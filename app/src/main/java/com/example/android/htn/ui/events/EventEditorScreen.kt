@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.events
 
+import com.example.android.htn.ui.components.AppScaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,7 +68,7 @@ fun EventEditorScreen(
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(if (eventId == null) "New event" else "Edit event", onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->

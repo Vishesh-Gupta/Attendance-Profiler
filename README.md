@@ -210,8 +210,19 @@ to the phone and the person without any settings:
 - **Status** is colour-coded the same way everywhere (green confirmed or checked in, amber waiting
   for confirmation, red declined), and the check-in desk buzzes differently for "in" and "stop".
 
-The shared pieces (hero cards, step tracker, attendance ring, status pills, avatars) live in
-`ui/components/`.
+Every screen shares one look, defined in `ui/components/Surfaces.kt`:
+
+- **Backdrop:** a wash of the theme's colours with large, slowly turning watermark shapes
+  (`AppBackground`), visible through transparent scaffolds (`AppScaffold`).
+- **Cards and rows:** one frosted, outlined style (`AppCard`, `AppListItem`), with an optional
+  watermark icon in the corner. Coloured cards are reserved for status.
+- **Pictures:** there are no bundled images. Each event gets generated cover art (`CoverArt`) and
+  empty and welcome screens get an `Illustration`, both built from Material shapes in theme colours.
+- **Motion:** cards ease in, numbers count up, the attendance ring sweeps, screens fade and scale
+  between each other, and the cover art and backdrop drift slowly.
+
+The other shared pieces (hero cards, step tracker, attendance ring, status pills, avatars) live in
+`ui/components/Components.kt`. New screens should use these rather than raw Material cards.
 
 ## Building and testing
 

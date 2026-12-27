@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.events
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.components.AppTopBar
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,8 +121,8 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Events") }) },
+    AppScaffold(
+        topBar = { AppTopBar("Events") },
         floatingActionButton = {
             if (me.role.canManageEvents) {
                 ExtendedFloatingActionButton(
@@ -238,12 +241,16 @@ private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         accentKey = event.id,
         onClick = onClick,
+        coverHeight = 132.dp,
+        cover = {
+            Pill(
+                countdownLabel(event, todayEpochDay()),
+                modifier = Modifier.align(Alignment.BottomStart),
+                container = MaterialTheme.colorScheme.surface,
+                content = MaterialTheme.colorScheme.onSurface,
+            )
+        },
     ) {
-        Pill(
-            countdownLabel(event, todayEpochDay()),
-            container = MaterialTheme.colorScheme.primary,
-            content = MaterialTheme.colorScheme.onPrimary,
-        )
         Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         IconLine(Icons.Filled.DateRange, formatEventDates(event))
         if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
@@ -274,12 +281,9 @@ private fun EventPills(row: EventRow) {
 private fun EventCard(row: EventRow, onClick: () -> Unit) {
     val event = row.event
     val over = event.isOver(todayEpochDay())
-    Card(
+    AppCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (over) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
     ) {
         Row(
             Modifier.padding(12.dp),

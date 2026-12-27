@@ -1,5 +1,13 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.ui.Alignment
+import com.example.android.htn.ui.components.glassColor
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.components.AppListItem
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.example.android.htn.ui.countdownLabel
@@ -108,7 +116,7 @@ fun EventDetailScreen(
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             BackTopBar(state.event?.name.orEmpty(), onBack) {
                 if (me.role.canManageEvents && state.event != null) {
@@ -126,11 +134,11 @@ fun EventDetailScreen(
         val event = state.event
         if (state.loading) {
             LoadingBox(Modifier.padding(padding))
-            return@Scaffold
+            return@AppScaffold
         }
         if (event == null) {
             Text("This event no longer exists.", Modifier.padding(padding).padding(16.dp))
-            return@Scaffold
+            return@AppScaffold
         }
 
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -138,12 +146,25 @@ fun EventDetailScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val eventOver = event.isOver(todayEpochDay())
                     val teamsOpen = event.teamsOpen(todayEpochDay())
-                    HeroCard(accentKey = event.id) {
-                        Pill(
-                            countdownLabel(event, todayEpochDay()),
-                            container = MaterialTheme.colorScheme.primary,
-                            content = MaterialTheme.colorScheme.onPrimary,
-                        )
+                    HeroCard(
+                        accentKey = event.id,
+                        coverHeight = 148.dp,
+                        cover = {
+                            Pill(
+                                countdownLabel(event, todayEpochDay()),
+                                modifier = Modifier.align(Alignment.TopStart),
+                                container = MaterialTheme.colorScheme.surface,
+                                content = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                event.name,
+                                style = MaterialTheme.typography.headlineMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.BottomStart),
+                            )
+                        },
+                    ) {
                         IconLine(Icons.Filled.DateRange, formatEventDates(event))
                         if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
                         if (!eventOver) {
@@ -251,11 +272,12 @@ private fun MyStatusCard(
         upcoming && status == RegistrationStatus.APPROVED -> statusColors.warningContainer to statusColors.onWarningContainer
         upcoming && status == RegistrationStatus.DECLINED -> scheme.errorContainer to scheme.onErrorContainer
         upcoming && status == null -> scheme.primaryContainer to scheme.onPrimaryContainer
-        else -> scheme.surfaceContainerHigh to scheme.onSurface
+        else -> glassColor() to scheme.onSurface
     }
-    Card(
+    AppCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        watermark = if (checkedIn || status == RegistrationStatus.CONFIRMED) Icons.Filled.Check else Icons.Filled.Email,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
@@ -333,7 +355,7 @@ private fun MyStatusCard(
 
 @Composable
 private fun ApplicationsCard(counts: Map<RegistrationStatus, Int>, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Email) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Applications", style = MaterialTheme.typography.titleMedium)
             Text(RegistrationStatus.entries.joinToString(" · ") { "${counts[it] ?: 0} ${it.label.lowercase()}" })
@@ -353,7 +375,7 @@ private fun TeamCard(
     teamsOpen: Boolean,
     onOpen: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Face) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your team", style = MaterialTheme.typography.titleMedium)
             when {
@@ -388,7 +410,7 @@ private fun TeamCard(
 
 @Composable
 private fun ProjectsCard(count: Int, role: Role, onOpen: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Star) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Projects", style = MaterialTheme.typography.titleMedium)
             Text(if (role.canJudge) "$count assigned to you" else "$count submitted")
@@ -462,7 +484,7 @@ private fun ScanResultCard(
     LaunchedEffect(outcome) {
         haptics.performHapticFeedback(if (colors == good) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
     }
-    Card(
+    AppCard(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = color, contentColor = onColor),
@@ -504,7 +526,7 @@ private fun LazyListScope.manualCheckIn(state: EventDetailState, canApprove: Boo
             matches.forEach { person ->
                 val application = state.applications[person.uid]
                 val needsApproval = person.role == Role.PARTICIPANT && application != RegistrationStatus.CONFIRMED
-                ListItem(
+                AppListItem(
                     leadingContent = { Avatar(person.name) },
                     headlineContent = { Text(person.name) },
                     supportingContent = {
@@ -577,7 +599,7 @@ private fun LazyListScope.attendance(
         val time = remember(arrival.checkIn.checkedInAt) {
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(arrival.checkIn.checkedInAt))
         }
-        ListItem(
+        AppListItem(
             leadingContent = { Avatar(arrival.user?.name.orEmpty()) },
             headlineContent = { Text(arrival.user?.name ?: "Unknown") },
             supportingContent = {
@@ -594,6 +616,5 @@ private fun LazyListScope.attendance(
             } else null,
             modifier = if (me.role.canSeeEveryone) Modifier.clickable { onOpenPerson(arrival.checkIn.userId) } else Modifier,
         )
-        HorizontalDivider()
     }
 }

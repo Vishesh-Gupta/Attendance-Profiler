@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.people
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppListItem
+import com.example.android.htn.ui.components.AppTopBar
 import com.example.android.htn.ui.components.Avatar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,7 +77,7 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
     var sort by rememberSaveable { mutableStateOf(SortOrder.NAME) }
     var roleFilter by rememberSaveable { mutableStateOf<Role?>(null) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("People") }) }) { padding ->
+    AppScaffold(topBar = { AppTopBar("People") }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             OutlinedTextField(
                 value = query,
@@ -126,7 +129,7 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
 
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visible, key = { it.user.uid }) { (user, profile) ->
-                    ListItem(
+                    AppListItem(
                         leadingContent = { Avatar(user.name) },
                         headlineContent = { Text(user.name) },
                         supportingContent = {
@@ -137,7 +140,6 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
                         trailingContent = { TierBadge(profile.tier) },
                         modifier = Modifier.clickable { onOpenPerson(user.uid) },
                     )
-                    HorizontalDivider()
                 }
             }
         }
@@ -171,13 +173,13 @@ fun PersonScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(data?.first?.name.orEmpty(), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val (user, profile) = data ?: run {
             LoadingBox(Modifier.padding(padding))
-            return@Scaffold
+            return@AppScaffold
         }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
@@ -216,7 +218,7 @@ fun PersonScreen(
                     if (projects.isNotEmpty()) {
                         Text("Projects", style = MaterialTheme.typography.titleMedium)
                         projects.forEach { (event, project) ->
-                            ListItem(
+                            AppListItem(
                                 headlineContent = { Text(project.title) },
                                 supportingContent = { Text("${event.name} · ${project.teamLabel}") },
                                 modifier = Modifier.clickable { onOpenProject(event.id, project.id) },

@@ -1,6 +1,13 @@
 package com.example.android.htn.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.CardDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.clickable
@@ -21,8 +27,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
@@ -73,6 +77,7 @@ fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Uni
             }
         },
         actions = { actions() },
+        colors = clearTopBarColors(),
     )
 }
 
@@ -82,18 +87,26 @@ fun LoadingBox(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
 }
 
-/** A headline number with its label. [emphasized] picks it out as the one to look at first. */
+/** A headline number with its label; numbers count up into place. [emphasized] picks out the one to look at first. */
 @Composable
 fun StatCard(label: String, value: String, modifier: Modifier = Modifier, emphasized: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
+    val digits = value.takeWhile { it.isDigit() }
+    val target = digits.toIntOrNull()
+    val counted = remember { Animatable(0f) }
+    LaunchedEffect(target) { if (target != null) counted.animateTo(target.toFloat(), tween(700)) }
     Surface(
-        modifier = modifier,
+        modifier = modifier.appear(),
         shape = MaterialTheme.shapes.large,
-        color = if (emphasized) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        color = if (emphasized) scheme.primaryContainer else glassColor(),
         contentColor = if (emphasized) scheme.onPrimaryContainer else scheme.onSurface,
+        border = if (emphasized) null else glassBorder(),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                if (target == null) value else "${counted.value.roundToInt()}${value.drop(digits.length)}",
+                style = MaterialTheme.typography.headlineMedium,
+            )
             Text(label, style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
         }
     }
@@ -171,20 +184,10 @@ fun StatusPill(status: RegistrationStatus, modifier: Modifier = Modifier) {
     Pill(status.label, modifier, container, content, icon, outlined = status == RegistrationStatus.PENDING)
 }
 
-/** The app's mark: a tick in a soft "cookie" shape, shown on the sign-in screens. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** The app's mark: a tick among the theme's shapes, shown on the sign-in screens. */
 @Composable
-fun BrandMark(modifier: Modifier = Modifier, size: Dp = 72.dp) {
-    Surface(
-        modifier = modifier.size(size),
-        shape = MaterialShapes.Cookie9Sided.toShape(),
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(size * 0.5f))
-        }
-    }
+fun BrandMark(modifier: Modifier = Modifier, size: Dp = 112.dp) {
+    Illustration(Icons.Filled.Check, modifier, size)
 }
 
 /**
@@ -219,39 +222,35 @@ fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
 }
 
 /**
- * The standout card of a screen: a soft gradient in the theme's colours with a large decorative
- * shape behind the content. [accentKey] picks the shape, so each event keeps its own.
+ * The standout card of a screen: generated cover art for [accentKey] on top, details underneath.
+ * [cover] draws over the art, e.g. a countdown or a title.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HeroCard(
     modifier: Modifier = Modifier,
     accentKey: String = "",
     onClick: (() -> Unit)? = null,
+    coverHeight: Dp = 112.dp,
+    cover: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val polygons = listOf(
-        MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Flower,
-        MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided,
-    )
-    val decoration = polygons[accentKey.hashCode().mod(polygons.size)].toShape()
-    val body: @Composable () -> Unit = {
-        Box(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))) {
-            Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 48.dp, y = (-48).dp).size(180.dp)
-                    .background(scheme.primary.copy(alpha = 0.10f), decoration),
-            )
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    AppCard(
+        modifier = modifier,
+        onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = scheme.primaryContainer, contentColor = scheme.onPrimaryContainer),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides scheme.onPrimary) {
+            CoverArt(accentKey, Modifier.padding(6.dp).fillMaxWidth().height(coverHeight)) {
+                Box(Modifier.matchParentSize().padding(14.dp), content = cover)
+            }
         }
-    }
-    val shape = MaterialTheme.shapes.extraLarge
-    if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier, shape = shape, color = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer, content = body)
-    } else {
-        Surface(modifier = modifier, shape = shape, color = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer, content = body)
+        Column(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
     }
 }
 
@@ -295,7 +294,10 @@ fun StepTracker(steps: List<String>, done: Int, modifier: Modifier = Modifier) {
 fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, size: Dp = 96.dp) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val fill = MaterialTheme.colorScheme.primary
-    val sweep by animateFloatAsState(rate.toFloat().coerceIn(0f, 1f) * 360f, label = "attendance")
+    // Sweeps round from empty each time the ring appears.
+    val swept = remember { Animatable(0f) }
+    LaunchedEffect(rate) { swept.animateTo(rate.toFloat().coerceIn(0f, 1f) * 360f, tween(900)) }
+    val sweep = swept.value
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(6.dp)) {
             val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
@@ -341,14 +343,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(72.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(32.dp)) }
-        }
+        Illustration(icon)
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         Text(
             body,
@@ -363,7 +358,7 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 @Composable
 fun ProfileStats(profile: AttendanceProfile) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Star) {
             Row(
                 Modifier.fillMaxWidth().padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -408,11 +403,10 @@ fun TimelineRow(entry: TimelineEntry, onClick: () -> Unit) {
         TimelineStatus.NO_SHOW -> Triple(Icons.Filled.Warning, "Registered, didn't attend", MaterialTheme.colorScheme.error)
         TimelineStatus.MISSED -> Triple(Icons.Filled.Close, "Didn't attend", MaterialTheme.colorScheme.outline)
     }
-    ListItem(
+    AppListItem(
         headlineContent = { Text(entry.event.name) },
         supportingContent = { Text("${formatEpochDay(entry.event.startEpochDay)} · $label") },
         leadingContent = { Icon(icon, contentDescription = null, tint = tint) },
         modifier = Modifier.clickable(onClick = onClick),
     )
-    HorizontalDivider()
 }

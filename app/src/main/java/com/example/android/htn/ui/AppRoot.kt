@@ -1,5 +1,11 @@
 package com.example.android.htn.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import com.example.android.htn.ui.components.AppScaffold
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -94,10 +100,10 @@ private fun SignedInApp(me: UserProfile) {
     val tabs = tabsFor(me.role)
     val tabRoutes = tabs.map { it.first.route }.toSet()
 
-    Scaffold(
+    AppScaffold(
         bottomBar = {
             if (currentRoute in tabRoutes) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)) {
                     tabs.forEach { (tab, label) ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
@@ -118,6 +124,11 @@ private fun SignedInApp(me: UserProfile) {
             navController = navController,
             startDestination = Tab.PROFILE.route,
             modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+            // Screens ease in and out rather than cutting.
+            enterTransition = { fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.96f) },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 1.04f) },
+            popExitTransition = { fadeOut(tween(120)) },
         ) {
             composable(Tab.PROFILE.route) {
                 ProfileScreen(me, onOpenEvent = openEvent, onOpenTab = { if (it in tabRoutes) navController.openTab(it) })
