@@ -549,6 +549,8 @@ private enum Parse {
 
 // MARK: - Live values for screens
 
+// Live is tied to the main thread, like the screens that create these.
+@MainActor
 extension Repository {
     func liveUser(_ uid: String) -> Live<UserProfile?> { Live { self.user(uid, $0) } }
     func liveUsers() -> Live<[UserProfile]> { Live { self.users($0) } }
