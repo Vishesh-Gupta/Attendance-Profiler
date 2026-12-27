@@ -203,6 +203,8 @@ to the phone and the person without any settings:
 
 - **Colour** comes from the phone's wallpaper on Android 12+ (the indigo brand palette in
   `ui/theme/Theme.kt` elsewhere), in light and dark, including the screen shown while the app starts.
+- **Light and dark** follow the phone's own setting by default (Auto). Settings on the Home screen
+  can pin the app to Light or Dark instead; the choice is remembered on that phone.
 - **App icon** has a one-colour layer, so it joins Android 13+ themed icons.
 - **Home** greets you by time of day and leads with your next event: a countdown, your progress
   from applied to checked in, and what to do next. Organizers see how many applications are waiting.

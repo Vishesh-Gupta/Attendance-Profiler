@@ -1,6 +1,7 @@
 package com.example.android.htn
 
 import com.example.android.htn.data.Event
+import com.example.android.htn.data.ThemeMode
 import com.example.android.htn.ui.countdownLabel
 import com.example.android.htn.ui.greetingFor
 import org.junit.Assert.assertEquals
@@ -27,5 +28,13 @@ class UiTextTest {
         assertEquals("Happening now", countdownLabel(event, 102))
         assertEquals("Ended", countdownLabel(event, 103))
         assertEquals("Today", countdownLabel(event.copy(endEpochDay = 100), 100))
+    }
+
+    @Test
+    fun autoThemeFollowsThePhoneAndTheOthersOverrideIt() {
+        assertEquals(true, ThemeMode.AUTO.isDark(systemDark = true))
+        assertEquals(false, ThemeMode.AUTO.isDark(systemDark = false))
+        assertEquals(false, ThemeMode.LIGHT.isDark(systemDark = true))
+        assertEquals(true, ThemeMode.DARK.isDark(systemDark = false))
     }
 }

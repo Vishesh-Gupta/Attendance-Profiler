@@ -5,6 +5,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.snapshots
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -272,7 +274,11 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
     /** The team [uid] is on at [eventId], if any. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun teamOf(eventId: String, uid: String): Flow<Project?> =
-        membershipRef(eventId, uid).snapshots()
+        // Only act on membership the server has confirmed. Right after creating or joining a team
+        // the membership exists locally first, and watching the team before the server has saved
+        // it is refused (the read rule needs the team to exist), which would leave this stuck on null.
+        membershipRef(eventId, uid).snapshots(MetadataChanges.INCLUDE)
+            .filter { !it.metadata.hasPendingWrites() }
             .map { it.getString("projectId") }
             .distinctUntilChanged()
             .flatMapLatest { projectId -> if (projectId == null) flowOf(null) else project(eventId, projectId) }

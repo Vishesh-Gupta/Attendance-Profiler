@@ -1,5 +1,6 @@
 package com.example.android.htn
 
+import com.example.android.htn.data.ThemeSettings
 import android.app.Application
 import com.example.android.htn.data.AttendanceRepository
 import com.example.android.htn.data.AuthRepository
@@ -36,6 +37,8 @@ class AttendanceApp : Application() {
         FirebaseFirestore.getInstance().useEmulator(host, 8080)
         FirebaseAuth.getInstance().useEmulator(host, 9099)
     }
+
+    val themeSettings: ThemeSettings by lazy { ThemeSettings(this) }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(FirebaseAuth.getInstance(), FirebaseFirestore.getInstance())

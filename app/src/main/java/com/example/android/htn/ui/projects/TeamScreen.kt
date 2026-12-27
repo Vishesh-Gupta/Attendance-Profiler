@@ -80,14 +80,16 @@ fun TeamScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
     fun run(success: String? = null, block: suspend () -> Unit) {
         busy = true
         scope.launch {
-            try {
+            // Buttons come back as soon as the work is done, not when the message goes away.
+            val message = try {
                 block()
-                success?.let { snackbar.showSnackbar(it) }
+                success
             } catch (e: Exception) {
-                snackbar.showSnackbar(e.userMessage())
+                e.userMessage()
             } finally {
                 busy = false
             }
+            message?.let { snackbar.showSnackbar(it) }
         }
     }
 

@@ -1,5 +1,10 @@
 package com.example.android.htn.ui.profile
 
+import com.example.android.htn.data.ThemeMode
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material.icons.filled.Settings
 import com.example.android.htn.ui.components.AppScaffold
 import com.example.android.htn.ui.components.AppCard
 import androidx.compose.foundation.layout.PaddingValues
@@ -146,6 +151,7 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     val roleStats by roleStatsFlow.collectAsStateWithLifecycle(initialValue = null)
     var showPass by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -163,7 +169,7 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
                             )
                             Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit profile") }
+                        IconButton(onClick = { showSettings = true }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
                         IconButton(onClick = { app.authRepository.signOut() }) {
                             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign out")
                         }
@@ -188,6 +194,12 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     }
 
     if (showPass) PassDialog(me, onDismiss = { showPass = false })
+    if (showSettings) {
+        SettingsDialog(
+            onEditProfile = { showSettings = false; editing = true },
+            onDismiss = { showSettings = false },
+        )
+    }
     if (editing) {
         EditProfileDialog(
             me,
@@ -431,6 +443,45 @@ private fun PassDialog(me: UserProfile, onDismiss: () -> Unit) {
             }
         }
     }
+}
+
+/** Appearance (auto, light or dark) and the way to edit your details. */
+@Composable
+private fun SettingsDialog(onEditProfile: () -> Unit, onDismiss: () -> Unit) {
+    val settings = rememberApp().themeSettings
+    val mode by settings.mode.collectAsStateWithLifecycle()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Settings") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Appearance", style = MaterialTheme.typography.titleSmall)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, option ->
+                        SegmentedButton(
+                            selected = mode == option,
+                            onClick = { settings.set(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                        ) { Text(option.label) }
+                    }
+                }
+                Text(
+                    when (mode) {
+                        ThemeMode.AUTO -> "Follows your phone: dark when the phone is in dark mode."
+                        ThemeMode.LIGHT -> "Always light, whatever the phone is set to."
+                        ThemeMode.DARK -> "Always dark, whatever the phone is set to."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onEditProfile, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text("Edit profile", Modifier.padding(start = 8.dp))
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }
 
 /** Scanners read a bright screen much more reliably. Applies to the dialog's own window. */

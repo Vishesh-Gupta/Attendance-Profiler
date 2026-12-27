@@ -172,9 +172,18 @@ class AppFlowTest {
         waitFor("1 project(s)")
         shot("projects")
         click("Home")
-        org.robolectric.RuntimeEnvironment.setQualifiers("+night")
+        clickDescribed("Settings")
+        click("Dark")
+        waitFor("Always dark")
+        click("Done")
         waitFor("NEXT UP")
         shot("home-dark")
+        click("Events")
+        waitFor(eventName)
+        shot("events-dark")
+        click(eventName)
+        waitFor("Check-in desk")
+        shot("event-dark")
     }
 
     // --- Driving the UI
@@ -215,7 +224,10 @@ class AppFlowTest {
         // and "New event" appears in a hint as well as on the button.
         val exact = hasText(text) and !hasSetTextAction()
         val partial = hasText(text, substring = true) and !hasSetTextAction()
-        val matcher = listOf(exact and hasClickAction(), exact, partial and hasClickAction(), partial).first { exists(it) }
+        val candidates = listOf(exact and hasClickAction(), exact, partial and hasClickAction(), partial)
+        // The text may have been on the screen we just left, so wait for it on the one we're on now.
+        waitUntil("\"$text\" to tap") { candidates.any { exists(it) } }
+        val matcher = candidates.first { exists(it) }
         compose.onAllNodes(matcher)[0].performScrollToIfPossible().performClick()
         settle()
     }
