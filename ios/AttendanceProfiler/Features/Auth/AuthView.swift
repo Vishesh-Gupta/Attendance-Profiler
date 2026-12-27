@@ -81,6 +81,8 @@ struct AuthView: View {
         }
         .buttonStyle(.primary)
         .disabled(!canSubmit)
+        // The segmented control above has the same words, so tests find this one by identifier.
+        .accessibilityIdentifier("auth.submit")
         if signUp {
             Text("Everyone starts as a participant. An organizer can make you a judge, volunteer or organizer.")
                 .font(.caption)

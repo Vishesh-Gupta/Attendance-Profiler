@@ -58,3 +58,54 @@ jobs:
           name: ios-build-log
           path: ios/build.log
           if-no-files-found: ignore
+
+  tour:
+    name: Screen tour in the Simulator
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            firebase/package-lock.json
+            firebase/functions/package-lock.json
+
+      - name: Install dependencies
+        working-directory: firebase
+        run: npm ci && npm ci --prefix functions
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen
+
+      # Fills the emulators with sample data, then walks every screen as each role.
+      - name: Walk the app
+        working-directory: firebase
+        env:
+          SIMULATOR: ${{ vars.IOS_SIMULATOR || 'iPhone 16' }}
+        run: |
+          set -o pipefail
+          npx firebase emulators:exec --only auth,firestore --project demo-attendance \
+            "node seed.mjs && cd ../ios && xcodebuild test -project AttendanceProfiler.xcodeproj -scheme AttendanceProfiler -destination 'platform=iOS Simulator,name=$SIMULATOR' -skipPackagePluginValidation 2>&1 | tee test.log | grep -E 'error:|Test Case|TEST|could not|Missing|Some screens' || true"
+          grep -q "TEST SUCCEEDED" ../ios/test.log
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: |
+            /tmp/attendance-ios-screenshots/
+            ios/test.log
+          if-no-files-found: ignore

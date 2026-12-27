@@ -40,11 +40,24 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         # Lets a debug build reach the Firebase emulators on your Mac over plain HTTP.
         INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsLocalNetworking: YES
+  # Walks the app in the Simulator against the seeded emulators and saves screenshots.
+  AttendanceProfilerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AttendanceProfilerUITests
+    dependencies:
+      - target: AttendanceProfiler
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.attendanceprofiler.uitests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   AttendanceProfiler:
     build:
       targets:
         AttendanceProfiler: all
+        AttendanceProfilerUITests: [test]
     run:
       # Tick this variable in the scheme to run against `npm run emulators` (see README).
       environmentVariables:
@@ -52,4 +65,5 @@ schemes:
           value: 127.0.0.1
           isEnabled: false
     test:
-      targets: []
+      targets:
+        - AttendanceProfilerUITests
