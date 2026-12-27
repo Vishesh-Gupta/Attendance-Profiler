@@ -1,5 +1,18 @@
 package com.example.android.htn.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -94,8 +107,15 @@ fun Pill(
     container: Color = MaterialTheme.colorScheme.secondaryContainer,
     content: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     icon: ImageVector? = null,
+    outlined: Boolean = false,
 ) {
-    Surface(modifier = modifier, shape = CircleShape, color = container, contentColor = content) {
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        border = if (outlined) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+    ) {
         Row(
             Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -111,12 +131,18 @@ fun Pill(
 fun TierBadge(tier: AttendanceTier) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (tier) {
-        AttendanceTier.NONE -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+        AttendanceTier.NONE -> Color.Transparent to scheme.onSurfaceVariant
         AttendanceTier.FIRST_TIMER -> scheme.secondaryContainer to scheme.onSecondaryContainer
         AttendanceTier.RETURNING -> scheme.primaryContainer to scheme.onPrimaryContainer
         AttendanceTier.VETERAN -> scheme.tertiaryContainer to scheme.onTertiaryContainer
     }
-    Pill(tier.label, container = container, content = content, icon = Icons.Filled.Star.takeIf { tier == AttendanceTier.VETERAN })
+    Pill(
+        tier.label,
+        container = container,
+        content = content,
+        icon = Icons.Filled.Star.takeIf { tier == AttendanceTier.VETERAN },
+        outlined = tier == AttendanceTier.NONE,
+    )
 }
 
 @Composable
@@ -136,13 +162,13 @@ fun StatusPill(status: RegistrationStatus, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val status_ = LocalStatusColors.current
     val (container, content, icon) = when (status) {
-        RegistrationStatus.PENDING -> Triple(scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null)
+        RegistrationStatus.PENDING -> Triple(Color.Transparent, scheme.onSurfaceVariant, null)
         RegistrationStatus.APPROVED -> Triple(status_.warningContainer, status_.onWarningContainer, Icons.Filled.Email)
         RegistrationStatus.CONFIRMED -> Triple(status_.successContainer, status_.onSuccessContainer, Icons.Filled.Check)
         RegistrationStatus.WAITLISTED -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, null)
         RegistrationStatus.DECLINED -> Triple(scheme.errorContainer, scheme.onErrorContainer, Icons.Filled.Close)
     }
-    Pill(status.label, modifier, container, content, icon)
+    Pill(status.label, modifier, container, content, icon, outlined = status == RegistrationStatus.PENDING)
 }
 
 /** The app's mark: a tick in a soft "cookie" shape, shown on the sign-in screens. */
@@ -161,23 +187,124 @@ fun BrandMark(modifier: Modifier = Modifier, size: Dp = 72.dp) {
     }
 }
 
-/** A person's initials in a circle. */
+/**
+ * One of the theme's three accent pairs (container, content), always the same for the same [key].
+ * It gives each person and event their own colour while staying inside the phone's palette.
+ */
+@Composable
+fun accentFor(key: String): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return when (key.hashCode().mod(3)) {
+        0 -> scheme.primaryContainer to scheme.onPrimaryContainer
+        1 -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        else -> scheme.secondaryContainer to scheme.onSecondaryContainer
+    }
+}
+
+/** A person's initials in a circle, in that person's accent colour. */
 @Composable
 fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
     val initials = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         .let { parts -> (parts.take(1) + parts.drop(1).takeLast(1)).joinToString("") { it.take(1).uppercase() } }
         .ifEmpty { "?" }
-    Surface(
-        modifier = modifier.size(size),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
+    val (container, content) = accentFor(name.trim().lowercase())
+    Surface(modifier = modifier.size(size), shape = CircleShape, color = container, contentColor = content) {
         Box(contentAlignment = Alignment.Center) {
             Text(
                 initials,
-                style = if (size >= 64.dp) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall,
+                style = if (size >= 56.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall,
             )
+        }
+    }
+}
+
+/**
+ * The standout card of a screen: a soft gradient in the theme's colours with a large decorative
+ * shape behind the content. [accentKey] picks the shape, so each event keeps its own.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun HeroCard(
+    modifier: Modifier = Modifier,
+    accentKey: String = "",
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val polygons = listOf(
+        MaterialShapes.Cookie9Sided, MaterialShapes.Sunny, MaterialShapes.Flower,
+        MaterialShapes.Clover4Leaf, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided,
+    )
+    val decoration = polygons[accentKey.hashCode().mod(polygons.size)].toShape()
+    val body: @Composable () -> Unit = {
+        Box(Modifier.background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)))) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(x = 48.dp, y = (-48).dp).size(180.dp)
+                    .background(scheme.primary.copy(alpha = 0.10f), decoration),
+            )
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        }
+    }
+    val shape = MaterialTheme.shapes.extraLarge
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer, content = body)
+    } else {
+        Surface(modifier = modifier, shape = shape, color = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer, content = body)
+    }
+}
+
+/** A row of steps with the finished ones ticked, e.g. Applied, Approved, Confirmed, Checked in. */
+@Composable
+fun StepTracker(steps: List<String>, done: Int, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        steps.forEachIndexed { index, label ->
+            val finished = index < done
+            if (index > 0) {
+                Box(
+                    Modifier.weight(1f).padding(top = 11.dp, start = 4.dp, end = 4.dp).height(2.dp)
+                        .background(if (finished) scheme.primary else scheme.primary.copy(alpha = 0.2f), CircleShape),
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (finished) scheme.primary else scheme.primary.copy(alpha = 0.12f),
+                    contentColor = if (finished) scheme.onPrimary else LocalContentColor.current,
+                    modifier = Modifier.size(24.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (finished) Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        else Text("${index + 1}", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LocalContentColor.current.copy(alpha = if (finished) 1f else 0.7f),
+                )
+            }
+        }
+    }
+}
+
+/** Attendance rate as a ring with the percentage in the middle. */
+@Composable
+fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, size: Dp = 96.dp) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val fill = MaterialTheme.colorScheme.primary
+    val sweep by animateFloatAsState(rate.toFloat().coerceIn(0f, 1f) * 360f, label = "attendance")
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(track, 0f, 360f, useCenter = false, style = stroke)
+            if (sweep > 0f) drawArc(fill, -90f, sweep, useCenter = false, style = stroke)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(percent(rate), style = MaterialTheme.typography.titleLarge)
+            Text("attended", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -232,21 +359,45 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
     }
 }
 
-/** Stat cards for an attendance profile. Pair with [timelineItem] rows for the history. */
+/** An attendance profile at a glance. Pair with [TimelineRow] rows for the history. */
 @Composable
 fun ProfileStats(profile: AttendanceProfile) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("Events attended", "${profile.eventsAttended}", Modifier.weight(1f), emphasized = true)
-            StatCard("Attendance", percent(profile.attendanceRate), Modifier.weight(1f))
-            StatCard("No-shows", "${profile.noShows}", Modifier.weight(1f))
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                AttendanceRing(profile.attendanceRate)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TierBadge(profile.tier)
+                    Text(
+                        if (profile.eligibleEvents == 0) "No events yet"
+                        else "${profile.eventsAttended} of ${profile.eligibleEvents} events attended",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val seen = profile.lastSeen
+                    Text(
+                        if (seen != null) "Last seen at ${seen.name}" else "Check in to an event to start your record.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatCard("Current streak", "${profile.currentStreak}", Modifier.weight(1f))
-            StatCard("Longest streak", "${profile.longestStreak}", Modifier.weight(1f))
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Current streak", "${profile.currentStreak}", Modifier.weight(1f).fillMaxHeight(), emphasized = profile.currentStreak > 1)
+            StatCard("Longest streak", "${profile.longestStreak}", Modifier.weight(1f).fillMaxHeight())
+            StatCard("No-shows", "${profile.noShows}", Modifier.weight(1f).fillMaxHeight())
         }
-        profile.firstSeen?.let { Text("First seen at ${it.name} (${formatEpochDay(it.startEpochDay)})") }
-        profile.lastSeen?.let { Text("Last seen at ${it.name} (${formatEpochDay(it.startEpochDay)})") }
+        profile.firstSeen?.let {
+            Text(
+                "First seen at ${it.name} (${formatEpochDay(it.startEpochDay)})",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

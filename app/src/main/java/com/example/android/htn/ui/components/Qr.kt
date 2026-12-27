@@ -32,7 +32,7 @@ private fun qrBitmap(content: String): ImageBitmap {
 
 /** Renders [content] as a QR code, scaled up without smoothing so the modules stay crisp. */
 @Composable
-fun QrCode(content: String, contentDescription: String, modifier: Modifier = Modifier) {
+fun QrCode(content: String, contentDescription: String?, modifier: Modifier = Modifier) {
     val bitmap = remember(content) { qrBitmap(content) }
     Image(
         bitmap = bitmap,

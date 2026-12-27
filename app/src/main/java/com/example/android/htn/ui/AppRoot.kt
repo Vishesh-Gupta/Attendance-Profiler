@@ -1,8 +1,8 @@
 package com.example.android.htn.ui
 
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
@@ -64,7 +64,7 @@ fun AppRoot() {
 }
 
 private enum class Tab(val route: String, val icon: ImageVector) {
-    PROFILE("profile", Icons.Filled.AccountCircle),
+    PROFILE("profile", Icons.Filled.Home),
     EVENTS("events", Icons.Filled.DateRange),
     PEOPLE("people", Icons.Filled.Person),
     PROJECTS("projects", Icons.Filled.Star),
@@ -72,11 +72,11 @@ private enum class Tab(val route: String, val icon: ImageVector) {
 
 /** Each role gets only the tabs it has data for. */
 private fun tabsFor(role: Role): List<Pair<Tab, String>> = when (role) {
-    Role.PARTICIPANT -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PROJECTS to "My projects")
-    Role.JUDGE -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PROJECTS to "Judging")
-    Role.VOLUNTEER -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events")
+    Role.PARTICIPANT -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PROJECTS to "My projects")
+    Role.JUDGE -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PROJECTS to "Judging")
+    Role.VOLUNTEER -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events")
     Role.ORGANIZER -> listOf(
-        Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PEOPLE to "People", Tab.PROJECTS to "Projects",
+        Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PEOPLE to "People", Tab.PROJECTS to "Projects",
     )
 }
 

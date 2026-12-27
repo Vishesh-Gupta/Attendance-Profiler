@@ -103,7 +103,8 @@ class AppFlowTest {
         signUp("Ada Lovelace", participantEmail)
         waitFor("Show my check-in pass")
         val participantUid = currentUid()
-        shot("participant-profile")
+        waitFor("Applications are open")
+        shot("participant-home")
         click("Show my check-in pass")
         waitUntil("the QR pass") { exists(hasContentDescription("Check-in QR code for Ada Lovelace")) }
         click("Done")
@@ -133,6 +134,11 @@ class AppFlowTest {
         assertTrue(http("POST", link).contains("confirmed"))
 
         signIn(participantEmail)
+        waitFor("You're in.")
+        shot("home-confirmed")
+        click("Show my check-in pass")
+        waitUntil("the QR pass") { exists(hasContentDescription("Check-in QR code for Ada Lovelace")) }
+        click("Done")
         click("Events")
         click(eventName)
         waitFor("You're confirmed!")
@@ -154,6 +160,13 @@ class AppFlowTest {
         click("Check in")
         waitFor("Checked in: Ada Lovelace")
         shot("checked-in")
+
+        // The same account on a phone set to dark mode.
+        clickDescribed("Back")
+        click("Home")
+        org.robolectric.RuntimeEnvironment.setQualifiers("+night")
+        waitFor("NEXT UP")
+        shot("home-dark")
     }
 
     // --- Driving the UI
@@ -178,7 +191,7 @@ class AppFlowTest {
 
     private fun signOut() {
         while (!exists(hasContentDescription("Sign out"))) {
-            if (exists(hasText("Profile"))) click("Profile") else clickDescribed("Back")
+            if (exists(hasText("Home"))) click("Home") else clickDescribed("Back")
             settle()
         }
         clickDescribed("Sign out")

@@ -1,5 +1,13 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.LocationOn
+import com.example.android.htn.ui.countdownLabel
+import com.example.android.htn.ui.components.accentFor
+import com.example.android.htn.ui.components.IconLine
+import com.example.android.htn.ui.components.HeroCard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.PaddingValues
@@ -195,8 +203,12 @@ private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpen
     val today = todayEpochDay()
     val (past, current) = rows.partition { it.event.isOver(today) }
     if (current.isNotEmpty()) {
+        // The soonest event leads the list; the rest follow as compact cards.
+        val soonestFirst = current.sortedBy { it.event.startEpochDay }
+        val featured = soonestFirst.first()
         item { SectionHeader("Happening now & upcoming") }
-        eventRows(current.sortedBy { it.event.startEpochDay }, onOpenEvent)
+        item(key = featured.event.id) { FeaturedEventCard(featured, onClick = { onOpenEvent(featured.event.id) }) }
+        eventRows(soonestFirst.drop(1), onOpenEvent)
     }
     if (past.isNotEmpty()) {
         item { SectionHeader("Past") }
@@ -218,6 +230,45 @@ private fun LazyListScope.eventRows(rows: List<EventRow>, onOpenEvent: (String) 
     items(rows, key = { it.event.id }) { row -> EventCard(row, onClick = { onOpenEvent(row.event.id) }) }
 }
 
+/** The next event, given the most room on the screen. */
+@Composable
+private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
+    val event = row.event
+    HeroCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        accentKey = event.id,
+        onClick = onClick,
+    ) {
+        Pill(
+            countdownLabel(event, todayEpochDay()),
+            container = MaterialTheme.colorScheme.primary,
+            content = MaterialTheme.colorScheme.onPrimary,
+        )
+        Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        IconLine(Icons.Filled.DateRange, formatEventDates(event))
+        if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
+        EventPills(row)
+    }
+}
+
+/** Where the viewer stands with an event, and for staff how many people have arrived. */
+@Composable
+private fun EventPills(row: EventRow) {
+    if (!row.checkedIn && row.application == null && row.checkedInCount == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        val status = LocalStatusColors.current
+        when {
+            row.checkedIn -> Pill("Checked in", container = status.successContainer,
+                content = status.onSuccessContainer, icon = Icons.Filled.Check)
+            row.application != null -> StatusPill(row.application)
+        }
+        row.checkedInCount?.let {
+            Pill("$it checked in", container = Color.Transparent,
+                content = LocalContentColor.current, outlined = true)
+        }
+    }
+}
+
 /** One event: its start date as a tile, then what it is and where the viewer stands with it. */
 @Composable
 private fun EventCard(row: EventRow, onClick: () -> Unit) {
@@ -235,7 +286,7 @@ private fun EventCard(row: EventRow, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            DateTile(LocalDate.ofEpochDay(event.startEpochDay), muted = over)
+            DateTile(LocalDate.ofEpochDay(event.startEpochDay), accentKey = event.id, muted = over)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(event.name, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -243,30 +294,20 @@ private fun EventCard(row: EventRow, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val status = LocalStatusColors.current
-                    when {
-                        row.checkedIn -> Pill("Checked in", container = status.successContainer,
-                            content = status.onSuccessContainer, icon = Icons.Filled.Check)
-                        row.application != null -> StatusPill(row.application)
-                    }
-                    row.checkedInCount?.let {
-                        Pill("$it checked in", container = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            content = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                EventPills(row)
             }
         }
     }
 }
 
 @Composable
-private fun DateTile(date: LocalDate, muted: Boolean) {
+private fun DateTile(date: LocalDate, accentKey: String, muted: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    val (accent, onAccent) = accentFor(accentKey)
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (muted) scheme.surfaceContainerHighest else scheme.primaryContainer,
-        contentColor = if (muted) scheme.onSurfaceVariant else scheme.onPrimaryContainer,
+        color = if (muted) scheme.surfaceContainerHighest else accent,
+        contentColor = if (muted) scheme.onSurfaceVariant else onAccent,
         modifier = Modifier.size(56.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

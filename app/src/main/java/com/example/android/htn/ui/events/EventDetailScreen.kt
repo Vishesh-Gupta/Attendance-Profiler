@@ -1,5 +1,10 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.android.htn.ui.countdownLabel
+import com.example.android.htn.ui.components.Pill
+import com.example.android.htn.ui.components.HeroCard
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -133,7 +138,12 @@ fun EventDetailScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val eventOver = event.isOver(todayEpochDay())
                     val teamsOpen = event.teamsOpen(todayEpochDay())
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HeroCard(accentKey = event.id) {
+                        Pill(
+                            countdownLabel(event, todayEpochDay()),
+                            container = MaterialTheme.colorScheme.primary,
+                            content = MaterialTheme.colorScheme.onPrimary,
+                        )
                         IconLine(Icons.Filled.DateRange, formatEventDates(event))
                         if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
                         if (!eventOver) {
@@ -447,6 +457,11 @@ private fun ScanResultCard(
         is ScanOutcome.Failed -> Triple(bad, "Check-in failed", outcome.message)
     }
     val (color, onColor) = colors
+    // A buzz the volunteer can feel without looking: one kind for "in", another for "stop".
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(outcome) {
+        haptics.performHapticFeedback(if (colors == good) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+    }
     Card(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,

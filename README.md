@@ -198,11 +198,20 @@ firebase/        Firestore security rules, indexes, the email Cloud Function, an
 
 ## Design
 
-The app uses Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5). On
-Android 12+ it takes its colours from the phone's wallpaper; elsewhere it uses the indigo brand
-palette in `ui/theme/Theme.kt`, in light and dark. Application status is colour-coded the same way
-everywhere (green confirmed or checked in, amber waiting for confirmation, red declined), and the
-shared pieces (stat cards, status pills, avatars, empty states) live in `ui/components/`.
+The app uses Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5) and adapts
+to the phone and the person without any settings:
+
+- **Colour** comes from the phone's wallpaper on Android 12+ (the indigo brand palette in
+  `ui/theme/Theme.kt` elsewhere), in light and dark, including the screen shown while the app starts.
+- **App icon** has a one-colour layer, so it joins Android 13+ themed icons.
+- **Home** greets you by time of day and leads with your next event: a countdown, your progress
+  from applied to checked in, and what to do next. Organizers see how many applications are waiting.
+- **People and events** each keep their own accent colour and shape, drawn from the current palette.
+- **Status** is colour-coded the same way everywhere (green confirmed or checked in, amber waiting
+  for confirmation, red declined), and the check-in desk buzzes differently for "in" and "stop".
+
+The shared pieces (hero cards, step tracker, attendance ring, status pills, avatars) live in
+`ui/components/`.
 
 ## Building and testing
 

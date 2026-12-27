@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.theme
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -133,6 +136,14 @@ private val AppTypography = Typography().run {
     )
 }
 
+/** Rounder than the defaults, so cards read as soft containers. */
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
 /**
  * Material 3 Expressive, with the phone's wallpaper colours on Android 12+ and the brand palette
  * elsewhere.
@@ -153,6 +164,7 @@ fun AttendanceTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Compos
             colorScheme = colors,
             motionScheme = MotionScheme.expressive(),
             typography = AppTypography,
+            shapes = AppShapes,
             content = content,
         )
     }

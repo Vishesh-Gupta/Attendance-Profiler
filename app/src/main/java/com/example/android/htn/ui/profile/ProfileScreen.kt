@@ -1,5 +1,31 @@
 package com.example.android.htn.ui.profile
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.android.htn.data.CheckIn
+import com.example.android.htn.data.Event
+import com.example.android.htn.data.Registration
+import com.example.android.htn.data.RegistrationStatus
+import com.example.android.htn.ui.components.HeroCard
+import com.example.android.htn.ui.components.Pill
+import com.example.android.htn.ui.components.StepTracker
+import com.example.android.htn.ui.countdownLabel
+import com.example.android.htn.ui.formatEpochDay
+import com.example.android.htn.ui.formatEventDates
+import com.example.android.htn.ui.greetingFor
+import com.example.android.htn.ui.theme.LocalStatusColors
+import java.time.LocalTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -75,17 +101,45 @@ import java.time.ZoneId
 /** Role-specific numbers shown on the profile; each role only loads data it is allowed to read. */
 private data class RoleStats(val cards: List<Pair<String, String>>, val action: String?)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The event the home screen leads with, and where this person stands with it. */
+private data class NextUp(val event: Event, val status: RegistrationStatus?, val checkedIn: Boolean)
+
+private data class HomeState(val profile: AttendanceProfile, val nextUp: NextUp?)
+
+/** The soonest event that hasn't ended, preferring one this person has applied to. */
+private fun nextUp(events: List<Event>, checkIns: List<CheckIn>, registrations: List<Registration>, today: Long): NextUp? {
+    val status = registrations.associate { it.eventId to it.status }
+    val upcoming = events.filter { !it.isOver(today) }.sortedBy { it.startEpochDay }
+    val event = upcoming.firstOrNull { status[it.id] != null && status[it.id] != RegistrationStatus.DECLINED }
+        ?: upcoming.firstOrNull()
+        ?: return null
+    return NextUp(event, status[event.id], checkIns.any { it.eventId == event.id })
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (String) -> Unit) {
     val app = rememberApp()
     val repository = app.repository
-    val attendanceFlow = remember(me.uid) {
+    val homeFlow = remember(me.uid) {
         combine(repository.events(), repository.checkInsOf(me.uid), repository.registrationsOf(me.uid)) { events, checkIns, regs ->
-            AttendanceProfiler.profile(me.uid, events, checkIns, regs, todayEpochDay())
+            val today = todayEpochDay()
+            HomeState(
+                AttendanceProfiler.profile(me.uid, events, checkIns, regs, today),
+                nextUp(events, checkIns, regs, today),
+            )
         }
     }
-    val attendance by attendanceFlow.collectAsStateWithLifecycle(initialValue = null)
+    val home by homeFlow.collectAsStateWithLifecycle(initialValue = null)
+    // Organizers also see how many applications are waiting on them for that event.
+    val pendingFlow = remember(me.uid, me.role) {
+        if (!me.role.canManageEvents) flowOf(0)
+        else homeFlow.map { it.nextUp?.event?.id }.distinctUntilChanged().flatMapLatest { eventId ->
+            if (eventId == null) flowOf(0)
+            else repository.registrationsForEvent(eventId).map { regs -> regs.count { it.status == RegistrationStatus.PENDING } }
+        }
+    }
+    val pending by pendingFlow.collectAsStateWithLifecycle(initialValue = 0)
     val roleStatsFlow = remember(me.uid, me.role) { roleStats(repository, me) }
     val roleStats by roleStatsFlow.collectAsStateWithLifecycle(initialValue = null)
     var showPass by remember { mutableStateOf(false) }
@@ -93,41 +147,41 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Profile") },
-                actions = {
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit profile") }
-                    IconButton(onClick = { app.authRepository.signOut() }) {
-                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign out")
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Avatar(me.name, size = 72.dp)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(me.name, style = MaterialTheme.typography.headlineSmall)
-                            Text(me.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (me.organization.isNotBlank()) {
-                                Text(me.organization, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            RoleBadge(me.role)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(me.name, size = 56.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                greetingFor(remember { LocalTime.now().hour }),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, contentDescription = "Edit profile") }
+                        IconButton(onClick = { app.authRepository.signOut() }) {
+                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Sign out")
                         }
                     }
-                    Button(onClick = { showPass = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                        Text("Show my check-in pass", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RoleBadge(me.role)
+                        Text(
+                            listOf(me.organization, me.email).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    home?.nextUp?.let { NextUpCard(it, me, pending, onOpen = { onOpenEvent(it.event.id) }) }
+                    PassCard(me, onClick = { showPass = true })
                 }
             }
             roleStats?.let { stats -> item { RoleSection(me.role, stats, onOpenTab) } }
-            attendance?.let { profile -> attendanceSection(profile, onOpenEvent) }
+            home?.let { attendanceSection(it.profile, onOpenEvent) }
         }
     }
 
@@ -228,11 +282,100 @@ private fun androidx.compose.foundation.lazy.LazyListScope.attendanceSection(
     item {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your attendance", style = MaterialTheme.typography.titleMedium)
-            TierBadge(profile.tier)
             ProfileStats(profile)
         }
     }
     items(profile.timeline, key = { it.event.id }) { TimelineRow(it) { onOpenEvent(it.event.id) } }
+}
+
+/** What's coming up for this person and the one thing they should do about it. */
+@Composable
+private fun NextUpCard(next: NextUp, me: UserProfile, pending: Int, onOpen: () -> Unit) {
+    val event = next.event
+    val today = todayEpochDay()
+    val statusColors = LocalStatusColors.current
+    HeroCard(accentKey = event.id, onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("NEXT UP", style = MaterialTheme.typography.labelMedium)
+            Pill(
+                countdownLabel(event, today),
+                container = MaterialTheme.colorScheme.primary,
+                content = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+        Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            listOf(formatEventDates(event), event.location).filter { it.isNotBlank() }.joinToString(" · "),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        val checkInOpens = "Check-in starts ${formatEpochDay(event.checkInOpensEpochDay)}."
+        if (me.role == Role.PARTICIPANT || next.status != null) {
+            val done = when {
+                next.checkedIn -> 4
+                next.status == RegistrationStatus.CONFIRMED -> 3
+                next.status == RegistrationStatus.APPROVED -> 2
+                next.status == RegistrationStatus.PENDING || next.status == RegistrationStatus.WAITLISTED -> 1
+                else -> 0
+            }
+            if (next.status != RegistrationStatus.DECLINED) {
+                StepTracker(listOf("Applied", "Approved", "Confirmed", "Checked in"), done, Modifier.padding(vertical = 4.dp))
+            }
+            Text(
+                when {
+                    next.checkedIn -> "You're checked in. Have a great event!"
+                    next.status == null -> "Applications are open. Tap to apply."
+                    next.status == RegistrationStatus.PENDING -> "Organizers are reviewing your application."
+                    next.status == RegistrationStatus.APPROVED -> "You're approved. Confirm your spot with the button in your email."
+                    next.status == RegistrationStatus.WAITLISTED -> "You're on the waitlist. We'll email you if a spot opens."
+                    next.status == RegistrationStatus.DECLINED -> "Your application wasn't accepted this time."
+                    event.checkInOpen(today) -> "Check-in is open. Show your pass at the desk."
+                    else -> "You're in. $checkInOpens"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            if (pending > 0) {
+                Pill(
+                    if (pending == 1) "1 application to review" else "$pending applications to review",
+                    container = statusColors.warningContainer,
+                    content = statusColors.onWarningContainer,
+                    icon = Icons.Filled.Email,
+                )
+            }
+            Text(
+                if (event.checkInOpen(today)) "The check-in desk is open." else checkInOpens,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+/** The pass as a ticket stub: tap it to show the full-size code. */
+@Composable
+private fun PassCard(me: UserProfile, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Surface(shape = MaterialTheme.shapes.small, color = Color.White) {
+                QrCode(QrPass.encode(me.uid), contentDescription = null, modifier = Modifier.padding(4.dp).size(56.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Show my check-in pass", style = MaterialTheme.typography.titleMedium)
+                Text("One code for every event's check-in desk", style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        }
+    }
 }
 
 @Composable
@@ -240,24 +383,42 @@ private fun PassDialog(me: UserProfile, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         MaxBrightness()
         Card(shape = MaterialTheme.shapes.extraLarge) {
-            Column(
-                Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                QrCode(
-                    content = QrPass.encode(me.uid),
-                    contentDescription = "Check-in QR code for ${me.name}",
-                    modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f),
-                )
-                Text(me.name, style = MaterialTheme.typography.titleLarge)
-                RoleBadge(me.role)
-                Text(
-                    "Show this to a volunteer or organizer to check in.",
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                )
-                TextButton(onClick = onDismiss) { Text("Done") }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // The stub: who the pass belongs to.
+                Surface(color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("CHECK-IN PASS", style = MaterialTheme.typography.labelMedium)
+                            Text(me.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        RoleBadge(me.role)
+                    }
+                }
+                Column(
+                    Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Always black on white, whatever the theme: that's what scanners read best.
+                    Surface(shape = MaterialTheme.shapes.large, color = Color.White) {
+                        QrCode(
+                            content = QrPass.encode(me.uid),
+                            contentDescription = "Check-in QR code for ${me.name}",
+                            modifier = Modifier.padding(12.dp).widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f),
+                        )
+                    }
+                    Text(
+                        "Show this to a volunteer or organizer to check in.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    FilledTonalButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                }
             }
         }
     }

@@ -57,3 +57,25 @@ private fun Throwable.readableMessage(): String = localizedMessage?.takeIf { it.
 fun formatEventDates(event: com.example.android.htn.data.Event): String =
     if (event.endEpochDay == event.startEpochDay) formatEpochDay(event.startEpochDay)
     else "${formatEpochDay(event.startEpochDay)} – ${formatEpochDay(event.endEpochDay)}"
+
+/** A greeting for the hour of the day (0 to 23). */
+fun greetingFor(hour: Int): String = when (hour) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    in 17..21 -> "Good evening"
+    else -> "Hello"
+}
+
+/** How far away an event is, in words: "In 12 days", "Tomorrow", "Happening now", "Ended". */
+fun countdownLabel(event: com.example.android.htn.data.Event, todayEpochDay: Long): String {
+    val days = event.startEpochDay - todayEpochDay
+    return when {
+        event.isOver(todayEpochDay) -> "Ended"
+        days <= 0 && event.startEpochDay == event.endEpochDay -> "Today"
+        days <= 0 -> "Happening now"
+        days == 1L -> "Tomorrow"
+        days < 14 -> "In $days days"
+        days < 60 -> "In ${days / 7} weeks"
+        else -> "In ${days / 30} months"
+    }
+}
