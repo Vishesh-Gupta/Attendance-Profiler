@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.ui.Alignment
+import com.example.android.htn.ui.components.StatusPill
+import com.example.android.htn.ui.components.Avatar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -172,15 +175,26 @@ private fun ApplicantCard(applicant: Applicant, onDecide: (RegistrationStatus) -
     val history = applicant.history
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(user?.name ?: "Unknown account", style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(user?.email, user?.organization?.takeIf { it.isNotBlank() }).joinToString(" · "))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Avatar(user?.name.orEmpty(), size = 48.dp)
+                Column {
+                    Text(user?.name ?: "Unknown account", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        listOfNotNull(user?.email, user?.organization?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusPill(reg.status)
+                TierBadge(history.tier)
+            }
             Text(
                 "Applied ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(reg.registeredAt))}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TierBadge(history.tier)
-            }
             Text(
                 if (history.eligibleEvents == 0) "No previous events."
                 else "Previously: ${history.eventsAttended} attended · ${percent(history.attendanceRate)} attendance · " +

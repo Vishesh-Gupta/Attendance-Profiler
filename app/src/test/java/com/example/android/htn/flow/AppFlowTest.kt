@@ -3,6 +3,7 @@ package com.example.android.htn.flow
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -68,12 +69,14 @@ class AppFlowTest {
         val today = LocalDate.now().toEpochDay()
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(MainActivity::class.java)
+        waitFor("Create account")
+        shot("sign-in")
 
         // The first organizer signs up like anyone else and is promoted by hand (see README).
         signUp("Olivia Organizer", organizerEmail)
         waitFor("Show my check-in pass")
         firestorePatch("users/${currentUid()}", "role", """{"stringValue":"ORGANIZER"}""")
-        waitFor("People")
+        waitFor("See everyone")
         shot("organizer-profile")
 
         click("Events")
@@ -105,6 +108,8 @@ class AppFlowTest {
         waitUntil("the QR pass") { exists(hasContentDescription("Check-in QR code for Ada Lovelace")) }
         click("Done")
         click("Events")
+        waitFor(eventName)
+        shot("events")
         click(eventName)
         click("Apply to attend")
         waitFor("Application received")
@@ -185,9 +190,11 @@ class AppFlowTest {
     private fun click(text: String) {
         waitFor(text)
         steady()
-        // Prefer an exact match: "Events" is also part of "Upcoming events".
+        // Prefer exact matches and things that can be tapped: "Events" is also part of "Upcoming events",
+        // and "New event" appears in a hint as well as on the button.
         val exact = hasText(text) and !hasSetTextAction()
-        val matcher = if (exists(exact)) exact else hasText(text, substring = true) and !hasSetTextAction()
+        val partial = hasText(text, substring = true) and !hasSetTextAction()
+        val matcher = listOf(exact and hasClickAction(), exact, partial and hasClickAction(), partial).first { exists(it) }
         compose.onAllNodes(matcher)[0].performScrollToIfPossible().performClick()
         settle()
     }

@@ -1,5 +1,10 @@
 package com.example.android.htn.ui.profile
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import com.example.android.htn.ui.components.Avatar
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -104,13 +109,20 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(me.name, style = MaterialTheme.typography.headlineSmall)
-                    Text(me.email)
-                    if (me.organization.isNotBlank()) Text(me.organization)
-                    RoleBadge(me.role)
-                    Button(onClick = { showPass = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Show my check-in pass")
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Avatar(me.name, size = 72.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(me.name, style = MaterialTheme.typography.headlineSmall)
+                            Text(me.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (me.organization.isNotBlank()) {
+                                Text(me.organization, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            RoleBadge(me.role)
+                        }
+                    }
+                    Button(onClick = { showPass = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                        Text("Show my check-in pass", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -185,9 +197,12 @@ private fun RoleSection(role: Role, stats: RoleStats, onOpenTab: (String) -> Uni
             },
             style = MaterialTheme.typography.titleMedium,
         )
-        stats.cards.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value) -> StatCard(label, value, Modifier.weight(1f)) }
+        stats.cards.chunked(3).forEachIndexed { rowIndex, row ->
+            // Equal heights, so a label that wraps doesn't leave its neighbours short.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEachIndexed { index, (label, value) ->
+                    StatCard(label, value, Modifier.weight(1f).fillMaxHeight(), emphasized = rowIndex == 0 && index == 0)
+                }
                 repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
             }
         }
@@ -224,9 +239,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.attendanceSection(
 private fun PassDialog(me: UserProfile, onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         MaxBrightness()
-        Card {
+        Card(shape = MaterialTheme.shapes.extraLarge) {
             Column(
-                Modifier.padding(16.dp),
+                Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -236,7 +251,7 @@ private fun PassDialog(me: UserProfile, onDismiss: () -> Unit) {
                     modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f),
                 )
                 Text(me.name, style = MaterialTheme.typography.titleLarge)
-                Text(me.role.label)
+                RoleBadge(me.role)
                 Text(
                     "Show this to a volunteer or organizer to check in.",
                     style = MaterialTheme.typography.bodySmall,

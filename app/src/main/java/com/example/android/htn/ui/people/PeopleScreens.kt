@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.people
 
+import com.example.android.htn.ui.components.Avatar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -126,6 +127,7 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visible, key = { it.user.uid }) { (user, profile) ->
                     ListItem(
+                        leadingContent = { Avatar(user.name) },
                         headlineContent = { Text(user.name) },
                         supportingContent = {
                             Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +

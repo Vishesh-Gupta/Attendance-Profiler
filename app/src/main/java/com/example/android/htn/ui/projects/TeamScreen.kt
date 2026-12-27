@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.components.Avatar
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -264,9 +265,14 @@ private fun TeamCodeCard(event: Event, team: Project) {
 @Composable
 private fun MembersCard(team: Project, me: UserProfile) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Team (${team.members.size}/${Project.MAX_TEAM_SIZE})", style = MaterialTheme.typography.titleSmall)
-            team.members.forEach { Text(if (it.uid == me.uid) "${it.name} (you)" else it.name) }
+            team.members.forEach { member ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(member.name, size = 32.dp)
+                    Text(if (member.uid == me.uid) "${member.name} (you)" else member.name)
+                }
+            }
         }
     }
 }

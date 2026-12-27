@@ -1,7 +1,25 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.PaddingValues
+import java.time.format.TextStyle
+import com.example.android.htn.ui.currentLocale
+import com.example.android.htn.ui.theme.LocalStatusColors
+import com.example.android.htn.ui.components.StatusPill
+import com.example.android.htn.ui.components.Pill
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import com.example.android.htn.data.RegistrationStatus
+import com.example.android.htn.ui.components.EmptyState
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,10 +37,7 @@ import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -63,7 +78,12 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.FormatStyle
 
-private data class EventRow(val event: Event, val status: String?, val checkedInCount: Int?)
+private data class EventRow(
+    val event: Event,
+    val checkedIn: Boolean,
+    val application: RegistrationStatus?,
+    val checkedInCount: Int?,
+)
 
 private enum class EventsView(val label: String) { LIST("List"), CALENDAR("Calendar") }
 
@@ -79,8 +99,7 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
             val mine = checkIns.filter { it.userId == me.uid }.map { it.eventId }.toSet()
             val applications = regs.associate { it.eventId to it.status }
             events.map { event ->
-                val status = if (event.id in mine) "Checked in" else applications[event.id]?.label
-                EventRow(event, status, if (me.role.canCheckIn) counts[event.id] ?: 0 else null)
+                EventRow(event, event.id in mine, applications[event.id], if (me.role.canCheckIn) counts[event.id] ?: 0 else null)
             }
         }
     }
@@ -95,11 +114,13 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
         topBar = { TopAppBar(title = { Text("Events") }) },
         floatingActionButton = {
             if (me.role.canManageEvents) {
-                FloatingActionButton(onClick = {
-                    onNewEvent(if (view == EventsView.CALENDAR) selectedDay else LocalDate.now())
-                }) {
-                    Icon(Icons.Filled.Add, contentDescription = "New event")
-                }
+                ExtendedFloatingActionButton(
+                    onClick = { onNewEvent(if (view == EventsView.CALENDAR) selectedDay else LocalDate.now()) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("New event") },
+                    // The label isn't reliably exposed to screen readers, so name the button itself.
+                    modifier = Modifier.semantics { contentDescription = "New event" },
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -119,7 +140,8 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
                 LoadingBox()
                 return@Column
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            // Room at the bottom so the last event isn't hidden behind the New event button.
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 when (view) {
                     EventsView.LIST -> listView(list, me, onOpenEvent)
                     EventsView.CALENDAR -> {
@@ -142,7 +164,13 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
                         }
                         val onDay = list.filter { it.event.isOn(selectedDay.toEpochDay()) }
                         if (onDay.isEmpty()) {
-                            item { Text("Nothing scheduled.", Modifier.padding(horizontal = 16.dp)) }
+                            item {
+                                Text(
+                                    "Nothing scheduled.",
+                                    Modifier.padding(horizontal = 16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         eventRows(onDay, onOpenEvent)
                     }
@@ -155,13 +183,12 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (Lo
 private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpenEvent: (String) -> Unit) {
     if (rows.isEmpty()) {
         item {
-            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (me.role.canManageEvents) "No events yet. Tap + to create one, e.g. Hack the North."
-                    else "No events yet. Check back once organizers add one.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            EmptyState(
+                Icons.Filled.DateRange,
+                "No events yet",
+                if (me.role.canManageEvents) "Tap New event to create one, for example Hack the North."
+                else "Check back once organizers add one.",
+            )
         }
         return
     }
@@ -179,20 +206,75 @@ private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpen
 
 @Composable
 private fun SectionHeader(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
 }
 
 private fun LazyListScope.eventRows(rows: List<EventRow>, onOpenEvent: (String) -> Unit) {
-    items(rows, key = { it.event.id }) { row ->
-        ListItem(
-            headlineContent = { Text(row.event.name) },
-            supportingContent = {
-                Text(listOf(formatEventDates(row.event), row.event.location).filter { it.isNotBlank() }.joinToString(" · "))
-            },
-            overlineContent = row.status?.let { { Text(it) } },
-            trailingContent = row.checkedInCount?.let { { Text("$it checked in") } },
-            modifier = Modifier.clickable { onOpenEvent(row.event.id) },
-        )
-        HorizontalDivider()
+    items(rows, key = { it.event.id }) { row -> EventCard(row, onClick = { onOpenEvent(row.event.id) }) }
+}
+
+/** One event: its start date as a tile, then what it is and where the viewer stands with it. */
+@Composable
+private fun EventCard(row: EventRow, onClick: () -> Unit) {
+    val event = row.event
+    val over = event.isOver(todayEpochDay())
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (over) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            DateTile(LocalDate.ofEpochDay(event.startEpochDay), muted = over)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(event.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOf(formatEventDates(event), event.location).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val status = LocalStatusColors.current
+                    when {
+                        row.checkedIn -> Pill("Checked in", container = status.successContainer,
+                            content = status.onSuccessContainer, icon = Icons.Filled.Check)
+                        row.application != null -> StatusPill(row.application)
+                    }
+                    row.checkedInCount?.let {
+                        Pill("$it checked in", container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            content = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateTile(date: LocalDate, muted: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (muted) scheme.surfaceContainerHighest else scheme.primaryContainer,
+        contentColor = if (muted) scheme.onSurfaceVariant else scheme.onPrimaryContainer,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(
+                date.month.getDisplayName(TextStyle.SHORT, currentLocale()).uppercase(currentLocale()),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text("${date.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
+        }
     }
 }

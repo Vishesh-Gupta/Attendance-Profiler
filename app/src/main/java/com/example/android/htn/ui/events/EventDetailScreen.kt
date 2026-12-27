@@ -1,5 +1,15 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.DateRange
+import com.example.android.htn.ui.theme.LocalStatusColors
+import com.example.android.htn.ui.components.Avatar
+import com.example.android.htn.ui.components.IconLine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -121,20 +131,23 @@ fun EventDetailScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        listOf(formatEventDates(event), event.location)
-                            .filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    if (event.description.isNotBlank()) Text(event.description)
                     val eventOver = event.isOver(todayEpochDay())
                     val teamsOpen = event.teamsOpen(todayEpochDay())
-                    if (!eventOver) {
-                        Text(
-                            (if (teamsOpen) "Teams lock and withdrawals close on " else "Teams locked on ") +
-                                formatEpochDay(event.teamDeadlineEpochDay) + ".",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IconLine(Icons.Filled.DateRange, formatEventDates(event))
+                        if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
+                        if (!eventOver) {
+                            IconLine(
+                                Icons.Filled.Lock,
+                                (if (teamsOpen) "Teams lock and withdrawals close on " else "Teams locked on ") +
+                                    formatEpochDay(event.teamDeadlineEpochDay) + ".",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                secondary = true,
+                            )
+                        }
+                    }
+                    if (event.description.isNotBlank()) {
+                        Text(event.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     // Staff are checked in without applying, so only participants (and anyone who
                     // applied before becoming staff) see the application card.
@@ -154,7 +167,11 @@ fun EventDetailScreen(
                         ApplicationsCard(state.applications.values.groupingBy { it }.eachCount(), onOpenApplications)
                     }
                     if (state.resultsPublished) {
-                        Button(onClick = onOpenResults, modifier = Modifier.fillMaxWidth()) { Text("See results") }
+                        Button(onClick = onOpenResults, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                            Icon(Icons.Filled.Star, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("See results", style = MaterialTheme.typography.titleMedium)
+                        }
                     }
                     if (me.role == Role.PARTICIPANT) {
                         TeamCard(
@@ -215,7 +232,21 @@ private fun MyStatusCard(
     onResendEmail: () -> Unit,
 ) {
     var confirmWithdraw by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
+    // The card's colour says where you stand before you read a word of it.
+    val scheme = MaterialTheme.colorScheme
+    val statusColors = LocalStatusColors.current
+    val (container, content) = when {
+        checkedIn || (upcoming && status == RegistrationStatus.CONFIRMED) ->
+            statusColors.successContainer to statusColors.onSuccessContainer
+        upcoming && status == RegistrationStatus.APPROVED -> statusColors.warningContainer to statusColors.onWarningContainer
+        upcoming && status == RegistrationStatus.DECLINED -> scheme.errorContainer to scheme.onErrorContainer
+        upcoming && status == null -> scheme.primaryContainer to scheme.onPrimaryContainer
+        else -> scheme.surfaceContainerHigh to scheme.onSurface
+    }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 checkedIn -> Text("You're checked in.", style = MaterialTheme.typography.titleMedium)
@@ -224,7 +255,8 @@ private fun MyStatusCard(
                     else "You didn't attend this event."
                 )
                 status == null -> {
-                    Text("Want to attend? Apply, and organizers will email you once they've reviewed your application.")
+                    Text("Want to come?", style = MaterialTheme.typography.titleMedium)
+                    Text("Apply, and organizers will email you once they've reviewed your application.")
                     Button(onClick = { onSetRegistered(true) }) { Text("Apply to attend") }
                 }
                 else -> {
@@ -260,7 +292,10 @@ private fun MyStatusCard(
                                 "Contact the organizers if something comes up.",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        else -> OutlinedButton(onClick = { confirmWithdraw = true }) {
+                        else -> TextButton(
+                            onClick = { confirmWithdraw = true },
+                            colors = ButtonDefaults.textButtonColors(contentColor = content),
+                        ) {
                             Text(if (status == RegistrationStatus.CONFIRMED) "I can't make it" else "Withdraw application")
                         }
                     }
@@ -374,8 +409,8 @@ private fun CheckInDesk(
             return@Column
         }
         lastScan?.let { ScanResultCard(it, canApprove, onDismiss, onApproveAndCheckIn) }
-        Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
-            Text(if (lastScan == null) "Scan QR pass" else "Scan next")
+        Button(onClick = onScan, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(if (lastScan == null) "Scan QR pass" else "Scan next", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -390,24 +425,32 @@ private fun ScanResultCard(
     val notApproved = (outcome as? ScanOutcome.Done)?.let { done ->
         (done.result as? CheckInResult.NotApproved)?.let { it to done.method }
     }
-    val (color, title, detail) = when (outcome) {
+    // Solid green, amber or red, readable at arm's length across a desk.
+    val statusColors = LocalStatusColors.current
+    val scheme = MaterialTheme.colorScheme
+    val good = statusColors.success to statusColors.onSuccess
+    val caution = statusColors.warning to statusColors.onWarning
+    val bad = scheme.error to scheme.onError
+    val (colors, title, detail) = when (outcome) {
         is ScanOutcome.Done -> when (val r = outcome.result) {
-            is CheckInResult.CheckedIn -> Triple(Color(0xFF2E7D32), "Checked in: ${r.user.name}", r.user.role.label)
-            is CheckInResult.AlreadyCheckedIn -> Triple(Color(0xFFF9A825), "Already checked in: ${r.user.name}", r.user.role.label)
+            is CheckInResult.CheckedIn -> Triple(good, "Checked in: ${r.user.name}", r.user.role.label)
+            is CheckInResult.AlreadyCheckedIn -> Triple(caution, "Already checked in: ${r.user.name}", r.user.role.label)
             is CheckInResult.NotApproved -> Triple(
-                Color(0xFFC62828),
+                bad,
                 if (r.status == RegistrationStatus.APPROVED) "Not confirmed: ${r.user.name}" else "Not approved: ${r.user.name}",
                 (r.status?.let { "Application: ${it.label.lowercase()}." } ?: "They never applied.") +
                     if (canApprove) "" else " Ask an organizer.",
             )
-            CheckInResult.UnknownUser -> Triple(Color(0xFFC62828), "Unknown person", "This pass doesn't match any account.")
+            CheckInResult.UnknownUser -> Triple(bad, "Unknown person", "This pass doesn't match any account.")
         }
-        ScanOutcome.NotAPass -> Triple(Color(0xFFC62828), "Not a check-in pass", "Ask them to open My pass in the app.")
-        is ScanOutcome.Failed -> Triple(Color(0xFFC62828), "Check-in failed", outcome.message)
+        ScanOutcome.NotAPass -> Triple(bad, "Not a check-in pass", "Ask them to open My pass in the app.")
+        is ScanOutcome.Failed -> Triple(bad, "Check-in failed", outcome.message)
     }
+    val (color, onColor) = colors
     Card(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = color, contentColor = Color.White),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = color, contentColor = onColor),
     ) {
         Row(Modifier.padding(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,7 +460,7 @@ private fun ScanResultCard(
                     val (result, method) = notApproved
                     Button(
                         onClick = { onApproveAndCheckIn(result.user, method) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFFC62828)),
+                        colors = ButtonDefaults.buttonColors(containerColor = onColor, contentColor = color),
                     ) { Text(if (result.status == RegistrationStatus.APPROVED) "Confirm & check in" else "Approve & check in") }
                 }
             }
@@ -447,6 +490,7 @@ private fun LazyListScope.manualCheckIn(state: EventDetailState, canApprove: Boo
                 val application = state.applications[person.uid]
                 val needsApproval = person.role == Role.PARTICIPANT && application != RegistrationStatus.CONFIRMED
                 ListItem(
+                    leadingContent = { Avatar(person.name) },
                     headlineContent = { Text(person.name) },
                     supportingContent = {
                         Text(
@@ -496,7 +540,7 @@ private fun LazyListScope.attendance(
                 return@Column
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard("Checked in", "${summary.checkedIn}", Modifier.weight(1f))
+                StatCard("Checked in", "${summary.checkedIn}", Modifier.weight(1f), emphasized = true)
                 StatCard("Confirmed", "${summary.registered}", Modifier.weight(1f))
                 StatCard("Not arrived", "${summary.notYetArrived}", Modifier.weight(1f))
             }
@@ -519,6 +563,7 @@ private fun LazyListScope.attendance(
             DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(arrival.checkIn.checkedInAt))
         }
         ListItem(
+            leadingContent = { Avatar(arrival.user?.name.orEmpty()) },
             headlineContent = { Text(arrival.user?.name ?: "Unknown") },
             supportingContent = {
                 Text(listOfNotNull(arrival.user?.role?.label, arrival.user?.organization?.takeIf { it.isNotBlank() })

@@ -196,6 +196,14 @@ app/src/main/java/com/example/android/htn/
 firebase/        Firestore security rules, indexes, the email Cloud Function, and their tests
 ```
 
+## Design
+
+The app uses Material 3 Expressive (`MaterialExpressiveTheme`, Compose Material 3 1.5). On
+Android 12+ it takes its colours from the phone's wallpaper; elsewhere it uses the indigo brand
+palette in `ui/theme/Theme.kt`, in light and dark. Application status is colour-coded the same way
+everywhere (green confirmed or checked in, amber waiting for confirmation, red declined), and the
+shared pieces (stat cards, status pills, avatars, empty states) live in `ui/components/`.
+
 ## Building and testing
 
 Requires JDK 21 and the Android SDK (compileSdk 37.2, minSdk 26). QR scanning uses Google's code
