@@ -198,7 +198,7 @@ firebase/        Firestore security rules, indexes, the email Cloud Function, an
 
 ## Building and testing
 
-Requires JDK 17+ and the Android SDK (compileSdk 35, minSdk 26). QR scanning uses Google's code
+Requires JDK 21 and the Android SDK (compileSdk 37.2, minSdk 26). QR scanning uses Google's code
 scanner, which needs Google Play services on the device and no camera permission.
 
 ```
@@ -208,15 +208,51 @@ cd firebase && npm install && (cd functions && npm install) && npm test
                                 # security rules, email templates, the email function and the
                                 # confirmation page
                                 # (runs the Firestore and Functions emulators; needs Java)
+cd firebase && npm run test:app # drives the real app from sign-up to check-in (see below)
 ```
+
+## Running locally without a Firebase project
+
+The app can run entirely against the [Firebase emulators](https://firebase.google.com/docs/emulator-suite)
+on your machine: no Firebase project, `google-services.json` or billing plan needed.
+
+1. Start the emulators (Auth, Firestore and the Cloud Functions) and leave them running:
+   ```
+   cd firebase
+   npm install && (cd functions && npm install)
+   npm run emulators
+   ```
+   The Emulator UI at http://localhost:4000 shows the data, including the emails queued in the
+   `mail` collection. Data is discarded when the emulators stop.
+2. Install a build that points at them on an Android emulator (`10.0.2.2` is how an Android emulator
+   reaches your computer; for a phone, use your computer's address on the Wi-Fi network):
+   ```
+   ./gradlew installDebug -PfirebaseEmulatorHost=10.0.2.2
+   ```
+3. Create an account in the app, then make it an organizer:
+   ```
+   cd firebase && npm run make-organizer -- you@example.com
+   ```
+4. To confirm an approved applicant, open the "Confirm your spot" link from their message in the
+   `mail` collection in a browser on your computer.
+
+### Automated flow test
+
+`npm run test:app` (in `firebase/`) starts the emulators and runs `AppFlowTest`, which drives the
+app's real screens through a whole event: an organizer signs up, creates and edits an event; a
+participant signs up and applies; the organizer approves; the participant confirms from the emailed
+link and creates a team; and the organizer checks them in. It runs on the JVM with Robolectric, so
+it needs no device, and saves a screenshot of each step to `app/build/flow-screenshots/`. The camera
+QR scanner isn't covered: it needs Google Play services on a real device.
 
 ## Continuous integration
 
 GitHub Actions runs on every pull request and on every push to `main`:
 
 - **Android** (`.github/workflows/android.yml`): builds the debug APK, runs the unit tests and runs
-  Android Lint on JDK 17. Lint fails the build on errors; warnings are listed in the report.
-  Test and lint reports are uploaded as the `android-reports` artifact.
+  Android Lint on JDK 21. Lint fails the build on errors; warnings are listed in the report.
+  Test and lint reports are uploaded as the `android-reports` artifact. A second job runs the
+  automated flow test above and uploads its screenshots as `flow-screenshots`.
 - **Firebase** (`.github/workflows/firebase.yml`): installs `firebase/` and `firebase/functions/`
   and runs `npm test`, which tests the security rules, email templates and Cloud Functions on the
   Firestore and Functions emulators.

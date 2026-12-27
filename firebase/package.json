@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "test": "firebase emulators:exec --only firestore,functions --project demo-attendance 'node --test --test-concurrency=1 test/*.test.mjs'",
+    "test:app": "firebase emulators:exec --only auth,firestore,functions --project demo-attendance 'cd .. && ./gradlew testDebugUnitTest --tests \"*AppFlowTest\" -PfirebaseEmulatorHost=127.0.0.1'",
+    "emulators": "firebase emulators:start --only auth,firestore,functions --project demo-attendance",
+    "make-organizer": "node make-organizer.mjs",
     "deploy": "firebase deploy --only firestore,functions"
   },
   "devDependencies": {

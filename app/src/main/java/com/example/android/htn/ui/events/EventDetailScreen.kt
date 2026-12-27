@@ -66,7 +66,6 @@ import com.example.android.htn.ui.formatEventDates
 import com.example.android.htn.ui.rememberApp
 import com.example.android.htn.ui.todayEpochDay
 import java.text.DateFormat
-import java.time.LocalDate
 import java.util.Date
 
 @Composable
@@ -79,6 +78,7 @@ fun EventDetailScreen(
     onOpenTeam: () -> Unit,
     onOpenResults: () -> Unit,
     onOpenApplications: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val repository = rememberApp().repository
     val vm: EventDetailViewModel = viewModel(
@@ -89,7 +89,6 @@ fun EventDetailScreen(
     val lastScan by vm.lastScan.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmDelete by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
     val scan = rememberQrScanner(onScanned = vm::onScanned, onError = vm::onScanFailed)
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -98,7 +97,7 @@ fun EventDetailScreen(
         topBar = {
             BackTopBar(state.event?.name.orEmpty(), onBack) {
                 if (me.role.canManageEvents && state.event != null) {
-                    IconButton(onClick = { editing = true }) {
+                    IconButton(onClick = onEdit) {
                         Icon(Icons.Filled.Edit, contentDescription = "Edit event")
                     }
                     IconButton(onClick = { confirmDelete = true }) {
@@ -186,19 +185,6 @@ fun EventDetailScreen(
             }
             if (me.role.canCheckIn) attendance(state, me, vm, onOpenPerson)
         }
-    }
-
-    val editable = state.event
-    if (editing && editable != null) {
-        EventDialog(
-            existing = editable,
-            initialDate = LocalDate.ofEpochDay(editable.startEpochDay),
-            onDismiss = { editing = false },
-            onSave = { name, location, description, start, end ->
-                editing = false
-                vm.updateEvent(name, location, description, start, end)
-            },
-        )
     }
 
     if (confirmDelete) {

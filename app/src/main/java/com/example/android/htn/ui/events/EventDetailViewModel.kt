@@ -168,11 +168,6 @@ class EventDetailViewModel(
 
     fun undoCheckIn(userId: String) = launchReporting { repository.undoCheckIn(eventId, userId) }
 
-    fun updateEvent(name: String, location: String, description: String, start: Long, end: Long) = launchReporting {
-        repository.updateEvent(eventId, name, location, description, start, end)
-        messageChannel.trySend("Event updated")
-    }
-
     fun deleteEvent(onDeleted: () -> Unit) = launchReporting {
         repository.deleteEvent(eventId)
         onDeleted()

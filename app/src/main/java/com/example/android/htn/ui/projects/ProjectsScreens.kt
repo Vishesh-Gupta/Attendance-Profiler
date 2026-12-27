@@ -257,7 +257,7 @@ fun EventProjectsScreen(
                         },
                         trailingContent = {
                             Text(
-                                ranked.averageTotal?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Unscored",
+                                ranked.averageTotal?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "Unscored",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         },

@@ -11,7 +11,8 @@
       "port": 9099
     },
     "ui": {
-      "enabled": false
+      "enabled": true,
+      "port": 4000
     },
     "functions": {
       "port": 5001

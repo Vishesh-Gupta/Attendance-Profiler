@@ -1,6 +1,7 @@
 package com.example.android.htn.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.example.android.htn.AttendanceApp
 import com.google.firebase.FirebaseNetworkException
@@ -13,9 +14,14 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 @Composable
 fun rememberApp(): AttendanceApp = LocalContext.current.applicationContext as AttendanceApp
+
+/** The user's locale, read so that screens update if it changes. */
+@Composable
+fun currentLocale(): Locale = LocalConfiguration.current.locales[0]
 
 fun todayEpochDay(): Long = LocalDate.now().toEpochDay()
 

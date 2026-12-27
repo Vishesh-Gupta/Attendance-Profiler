@@ -69,7 +69,7 @@ private enum class EventsView(val label: String) { LIST("List"), CALENDAR("Calen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
+fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (LocalDate) -> Unit) {
     val repository = rememberApp().repository
     val rowsFlow = remember(me.uid, me.role) {
         // Check-in staff see everyone's check-ins (for counts); everyone else only their own.
@@ -90,14 +90,13 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
     var view by rememberSaveable { mutableStateOf(EventsView.LIST) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var createOn by remember { mutableStateOf<LocalDate?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Events") }) },
         floatingActionButton = {
             if (me.role.canManageEvents) {
                 FloatingActionButton(onClick = {
-                    createOn = if (view == EventsView.CALENDAR) selectedDay else LocalDate.now()
+                    onNewEvent(if (view == EventsView.CALENDAR) selectedDay else LocalDate.now())
                 }) {
                     Icon(Icons.Filled.Add, contentDescription = "New event")
                 }
@@ -151,24 +150,6 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
             }
         }
     }
-
-    createOn?.let { day ->
-        EventDialog(
-            existing = null,
-            initialDate = day,
-            onDismiss = { createOn = null },
-            onSave = { name, location, description, start, end ->
-                createOn = null
-                scope.launch {
-                    try {
-                        onOpenEvent(repository.createEvent(name, location, description, start, end, me.uid))
-                    } catch (e: Exception) {
-                        snackbar.showSnackbar(e.userMessage())
-                    }
-                }
-            },
-        )
-    }
 }
 
 private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpenEvent: (String) -> Unit) {
@@ -215,118 +196,3 @@ private fun LazyListScope.eventRows(rows: List<EventRow>, onOpenEvent: (String) 
         HorizontalDivider()
     }
 }
-
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-private fun Long.utcMillisToDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-
-/** Creates an event, or edits [existing] when given. */
-@Composable
-internal fun EventDialog(
-    existing: Event?,
-    initialDate: LocalDate,
-    onDismiss: () -> Unit,
-    onSave: (name: String, location: String, description: String, start: Long, end: Long) -> Unit,
-) {
-    var name by remember { mutableStateOf(existing?.name.orEmpty()) }
-    var location by remember { mutableStateOf(existing?.location.orEmpty()) }
-    var description by remember { mutableStateOf(existing?.description.orEmpty()) }
-    var start by remember { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.startEpochDay) } ?: initialDate) }
-    var end by remember { mutableStateOf(existing?.let { LocalDate.ofEpochDay(it.endEpochDay) } ?: initialDate) }
-    var pickingDates by remember { mutableStateOf(false) }
-    val fmt = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "New event" else "Edit event") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true)
-                OutlinedButton(onClick = { pickingDates = true }, modifier = Modifier.padding(vertical = 8.dp)) {
-                    Text(if (start == end) start.format(fmt) else "${start.format(fmt)} – ${end.format(fmt)}")
-                }
-                OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") },
-                    minLines = 2)
-                Text(
-                    "Teams lock, and accepted people can no longer withdraw, ${Event.TEAM_LOCK_DAYS} days before the start " +
-                        "(${start.minusDays(Event.TEAM_LOCK_DAYS).format(fmt)}).",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-                if (existing != null && start.toEpochDay() != existing.startEpochDay) {
-                    Text(
-                        "Moving the start date moves that deadline too. Tell attendees about the new dates yourself: " +
-                            "the app doesn't email them.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && name.length <= 100 && location.length <= 100 && description.length <= 2000,
-                onClick = { onSave(name, location, description, start.toEpochDay(), end.toEpochDay()) },
-            ) { Text(if (existing == null) "Create" else "Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-
-    if (pickingDates) {
-        EventDatesPicker(
-            start = start,
-            end = end,
-            onDismiss = { pickingDates = false },
-            onPicked = { s, e ->
-                start = s
-                end = e
-                pickingDates = false
-            },
-        )
-    }
-}
-
-/** Pick one day (tap once) or a range (tap start, then end) of at most [MAX_EVENT_DAYS] days. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EventDatesPicker(start: LocalDate, end: LocalDate, onDismiss: () -> Unit, onPicked: (LocalDate, LocalDate) -> Unit) {
-    val state = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = start.toUtcMillis(),
-        initialSelectedEndDateMillis = end.toUtcMillis(),
-        initialDisplayedMonthMillis = start.toUtcMillis(),
-    )
-    val pickedStart = state.selectedStartDateMillis?.utcMillisToDate()
-    val pickedEnd = state.selectedEndDateMillis?.utcMillisToDate() ?: pickedStart
-    val tooLong = pickedStart != null && pickedEnd != null && pickedEnd.toEpochDay() - pickedStart.toEpochDay() > MAX_EVENT_DAYS
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                enabled = pickedStart != null && !tooLong,
-                onClick = { onPicked(pickedStart!!, pickedEnd!!) },
-            ) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    ) {
-        DateRangePicker(
-            state = state,
-            title = { Text("Event dates", Modifier.padding(start = 24.dp, top = 16.dp)) },
-            headline = {
-                Text(
-                    if (tooLong) "Events can last at most ${MAX_EVENT_DAYS + 1} days"
-                    else "Tap the first day, then the last (or just one day)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (tooLong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                )
-            },
-            showModeToggle = false,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private const val MAX_EVENT_DAYS = Event.MAX_EXTRA_DAYS

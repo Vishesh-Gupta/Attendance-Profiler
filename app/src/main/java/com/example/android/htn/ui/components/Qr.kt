@@ -51,20 +51,22 @@ fun rememberQrScanner(onScanned: (String) -> Unit, onError: (Exception) -> Unit)
     val context = LocalContext.current
     val scanned by rememberUpdatedState(onScanned)
     val failed by rememberUpdatedState(onError)
-    val scanner = remember(context) {
-        GmsBarcodeScanning.getClient(
-            context,
-            GmsBarcodeScannerOptions.Builder()
-                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                .enableAutoZoom()
-                .build(),
-        )
-    }
-    return remember(scanner) {
+    return remember(context) {
         {
-            scanner.startScan()
-                .addOnSuccessListener { barcode -> scanned(barcode.rawValue.orEmpty()) }
-                .addOnFailureListener { failed(it) }
+            // Created on first use: screens that offer scanning shouldn't depend on the scanner starting.
+            try {
+                GmsBarcodeScanning.getClient(
+                    context,
+                    GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                        .enableAutoZoom()
+                        .build(),
+                ).startScan()
+                    .addOnSuccessListener { barcode -> scanned(barcode.rawValue.orEmpty()) }
+                    .addOnFailureListener { failed(it) }
+            } catch (e: Exception) {
+                failed(e)
+            }
         }
     }
 }

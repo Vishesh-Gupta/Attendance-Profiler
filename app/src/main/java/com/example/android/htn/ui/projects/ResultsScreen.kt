@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.currentLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +40,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 private data class ResultsState(
     val event: Event?,
@@ -90,7 +90,7 @@ fun ResultsScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
                     headlineContent = { Text(if (mine) "${entry.title} (your team)" else entry.title) },
                     supportingContent = { Text(entry.members.joinToString(", ")) },
                     trailingContent = {
-                        Text(entry.average?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Unscored",
+                        Text(entry.average?.let { String.format(currentLocale(), "%.1f", it) } ?: "Unscored",
                             style = MaterialTheme.typography.titleMedium)
                     },
                     colors = if (mine) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
@@ -116,7 +116,7 @@ private fun MyTeamScores(team: Project, scores: List<Score>) {
             }
             Criterion.entries.forEach { c ->
                 val avg = scores.map { it.values[c] ?: 0 }.average()
-                Text("${c.label}: ${String.format(Locale.getDefault(), "%.1f", avg)} / ${Score.MAX}")
+                Text("${c.label}: ${String.format(currentLocale(), "%.1f", avg)} / ${Score.MAX}")
             }
             scores.forEachIndexed { index, score ->
                 Text("Judge ${index + 1}: ${score.total} / ${Score.MAX_TOTAL}", style = MaterialTheme.typography.titleSmall)

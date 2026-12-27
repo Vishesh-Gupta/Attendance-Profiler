@@ -32,7 +32,9 @@ import com.example.android.htn.ui.auth.ProfileSetupScreen
 import com.example.android.htn.ui.components.LoadingBox
 import com.example.android.htn.ui.events.ApplicationsScreen
 import com.example.android.htn.ui.events.EventDetailScreen
+import com.example.android.htn.ui.events.EventEditorScreen
 import com.example.android.htn.ui.events.EventsScreen
+import java.time.LocalDate
 import com.example.android.htn.ui.people.PeopleScreen
 import com.example.android.htn.ui.people.PersonScreen
 import com.example.android.htn.ui.profile.ProfileScreen
@@ -120,7 +122,9 @@ private fun SignedInApp(me: UserProfile) {
             composable(Tab.PROFILE.route) {
                 ProfileScreen(me, onOpenEvent = openEvent, onOpenTab = { if (it in tabRoutes) navController.openTab(it) })
             }
-            composable(Tab.EVENTS.route) { EventsScreen(me, onOpenEvent = openEvent) }
+            composable(Tab.EVENTS.route) {
+                EventsScreen(me, onOpenEvent = openEvent, onNewEvent = { navController.navigate("event-editor/new/${it.toEpochDay()}") })
+            }
             composable("events/{eventId}") { entry ->
                 val eventId = entry.arguments?.getString("eventId").orEmpty()
                 EventDetailScreen(
@@ -132,6 +136,7 @@ private fun SignedInApp(me: UserProfile) {
                     onOpenTeam = { navController.navigate("events/$eventId/team") },
                     onOpenResults = { navController.navigate("events/$eventId/results") },
                     onOpenApplications = { navController.navigate("events/$eventId/applications") },
+                    onEdit = { navController.navigate("event-editor/edit/$eventId") },
                 )
             }
             composable("events/{eventId}/results") { entry ->
@@ -173,6 +178,26 @@ private fun SignedInApp(me: UserProfile) {
             if (me.role.canSeeEveryone) {
                 composable("events/{eventId}/applications") { entry ->
                     ApplicationsScreen(entry.arguments?.getString("eventId").orEmpty(), me, onBack = back, onOpenPerson = openPerson)
+                }
+                composable("event-editor/new/{day}") { entry ->
+                    val day = entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay()
+                    EventEditorScreen(
+                        eventId = null,
+                        initialDate = LocalDate.ofEpochDay(day),
+                        me = me,
+                        onBack = back,
+                        // Replace the form with the new event's page.
+                        onSaved = { id -> navController.navigate("events/$id") { popUpTo(Tab.EVENTS.route) } },
+                    )
+                }
+                composable("event-editor/edit/{eventId}") { entry ->
+                    EventEditorScreen(
+                        eventId = entry.arguments?.getString("eventId"),
+                        initialDate = LocalDate.now(),
+                        me = me,
+                        onBack = back,
+                        onSaved = { back() },
+                    )
                 }
                 composable(Tab.PEOPLE.route) { PeopleScreen(onOpenPerson = openPerson) }
                 composable("people/{uid}") { entry ->
