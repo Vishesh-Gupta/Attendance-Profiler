@@ -1,5 +1,10 @@
 package com.example.android.htn.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -24,8 +29,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -214,20 +217,45 @@ fun AppListItem(
     trailingContent: @Composable (() -> Unit)? = null,
     highlighted: Boolean = false,
 ) {
+    // Hand-laid rather than a Material ListItem: that reserves 72-88dp a row, which halves what fits on a screen.
     Surface(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp).appear().neuRaised(MaterialTheme.shapes.large, elevation = 5.dp)
-            .clip(MaterialTheme.shapes.large).then(modifier),
-        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).appear().neuRaised(MaterialTheme.shapes.medium, elevation = 4.dp)
+            .clip(MaterialTheme.shapes.medium).then(modifier),
+        shape = MaterialTheme.shapes.medium,
         color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else glassColor(),
     ) {
-        ListItem(
-            headlineContent = headlineContent,
-            overlineContent = overlineContent,
-            supportingContent = supportingContent,
-            leadingContent = leadingContent,
-            trailingContent = trailingContent,
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            leadingContent?.invoke()
+            Column(Modifier.weight(1f)) {
+                val scheme = MaterialTheme.colorScheme
+                overlineContent?.let {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides MaterialTheme.typography.labelSmall,
+                        LocalContentColor provides scheme.onSurfaceVariant,
+                        content = it,
+                    )
+                }
+                CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleSmall, content = headlineContent)
+                supportingContent?.let {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides MaterialTheme.typography.bodySmall,
+                        LocalContentColor provides scheme.onSurfaceVariant,
+                        content = it,
+                    )
+                }
+            }
+            trailingContent?.let {
+                CompositionLocalProvider(
+                    LocalTextStyle provides MaterialTheme.typography.labelMedium,
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                    content = it,
+                )
+            }
+        }
     }
 }
 

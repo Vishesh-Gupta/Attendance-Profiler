@@ -118,15 +118,18 @@ fun StatCard(
         color = if (emphasized) scheme.primaryContainer else glassColor(),
         contentColor = if (emphasized) scheme.onPrimaryContainer else scheme.onSurface,
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            icon?.let {
-                NeuWell(Modifier.padding(bottom = 6.dp).size(36.dp)) { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) }
+        // Number and label on the left, icon tucked into the corner, so a tile is two lines tall.
+        Row(Modifier.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (target == null) value else "${counted.value.roundToInt()}${value.drop(digits.length)}",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Text(label, style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
             }
-            Text(
-                if (target == null) value else "${counted.value.roundToInt()}${value.drop(digits.length)}",
-                style = MaterialTheme.typography.headlineMedium,
-            )
-            Text(label, style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current.copy(alpha = 0.75f))
+            icon?.let {
+                NeuWell(Modifier.size(26.dp)) { Icon(it, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            }
         }
     }
 }
@@ -313,7 +316,7 @@ fun HeroCard(
     modifier: Modifier = Modifier,
     accentKey: String = "",
     onClick: (() -> Unit)? = null,
-    coverHeight: Dp = 112.dp,
+    coverHeight: Dp = 64.dp,
     cover: @Composable BoxScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -326,12 +329,12 @@ fun HeroCard(
     ) {
         CompositionLocalProvider(LocalContentColor provides scheme.onPrimary) {
             CoverArt(accentKey, Modifier.padding(6.dp).fillMaxWidth().height(coverHeight)) {
-                Box(Modifier.matchParentSize().padding(14.dp), content = cover)
+                Box(Modifier.matchParentSize().padding(horizontal = 14.dp, vertical = 10.dp), content = cover)
             }
         }
         Column(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )
     }
@@ -402,8 +405,9 @@ fun AttendanceRing(rate: Double, modifier: Modifier = Modifier, baseSize: Dp = 9
             if (sweep > 0f) drawArc(fill, -90f, sweep, useCenter = false, style = stroke)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent(rate), style = MaterialTheme.typography.titleLarge)
-            Text("attended", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(percent(rate), style = MaterialTheme.typography.titleMedium)
+            // A small ring only has room for the number.
+            if (baseSize >= 90.dp) Text("attended", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -454,48 +458,48 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
 /** An attendance profile at a glance. Pair with [TimelineRow] rows for the history. */
 @Composable
 fun ProfileStats(profile: AttendanceProfile) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Star) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                AttendanceRing(profile.attendanceRate)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // One card: the ring, the headline, and the three streak numbers in a strip along the bottom.
+    AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Star) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AttendanceRing(profile.attendanceRate, baseSize = 72.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     TierBadge(profile.tier)
                     Text(
                         if (profile.eligibleEvents == 0) "No events yet"
                         else "${profile.eventsAttended} of ${profile.eligibleEvents} events attended",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleSmall,
                     )
                     val seen = profile.lastSeen
+                    val first = profile.firstSeen
                     Text(
-                        if (seen != null) "Last seen at ${seen.name}" else "Check in to an event to start your record.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        when {
+                            seen == null -> "Check in to an event to start your record."
+                            first == null || first.id == seen.id -> "Last seen at ${seen.name}"
+                            else -> "Last seen at ${seen.name} · first at ${first.name} (${formatEpochDay(first.startEpochDay)})"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        }
-        StatGrid(
-            listOf(
-                StatItem("Current streak", "${profile.currentStreak}", emphasized = profile.currentStreak > 1),
-                StatItem("Longest streak", "${profile.longestStreak}"),
-                StatItem("No-shows", "${profile.noShows}"),
-            ),
-            Modifier.padding(vertical = 6.dp),
-        )
-        profile.firstSeen?.let {
-            Text(
-                "First seen at ${it.name} (${formatEpochDay(it.startEpochDay)})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(Modifier.fillMaxWidth().neuInset(MaterialTheme.shapes.medium).padding(vertical = 8.dp)) {
+                listOf(
+                    "Current streak" to profile.currentStreak,
+                    "Longest streak" to profile.longestStreak,
+                    "No-shows" to profile.noShows,
+                ).forEach { (label, value) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("$value", style = MaterialTheme.typography.titleMedium)
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    }
+                }
+            }
         }
     }
 }
 
+/** One event in a person's history. */
 @Composable
 fun TimelineRow(entry: TimelineEntry, onClick: () -> Unit) {
     val (icon, label, tint) = when (entry.status) {

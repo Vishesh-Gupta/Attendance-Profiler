@@ -1,5 +1,7 @@
 package com.example.android.htn.ui.people
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.FlowRow
 import com.example.android.htn.ui.components.AppScaffold
 import com.example.android.htn.ui.components.AppListItem
 import com.example.android.htn.ui.components.AppTopBar
@@ -131,16 +133,21 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
                 items(visible, key = { it.user.uid }) { (user, profile) ->
                     AppListItem(
                         leadingContent = { Avatar(user.name) },
-                        headlineContent = { Text(user.name) },
-                        // The badge sits under the text, not beside it, so a narrow screen or large
-                        // text doesn't squeeze the details into a sliver.
-                        supportingContent = {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +
-                                    "${percent(profile.attendanceRate)} attendance" +
-                                    if (profile.noShows > 0) " · ${profile.noShows} no-show(s)" else "")
+                        // Name and badge share a line and wrap apart only when they don't fit.
+                        headlineContent = {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(user.name)
                                 TierBadge(profile.tier)
                             }
+                        },
+                        supportingContent = {
+                            Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +
+                                "${percent(profile.attendanceRate)} attendance" +
+                                if (profile.noShows > 0) " · ${profile.noShows} no-show(s)" else "")
                         },
                         modifier = Modifier.clickable { onOpenPerson(user.uid) },
                     )

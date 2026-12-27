@@ -145,12 +145,12 @@ fun EventDetailScreen(
 
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val eventOver = event.isOver(todayEpochDay())
                     val teamsOpen = event.teamsOpen(todayEpochDay())
                     HeroCard(
                         accentKey = event.id,
-                        coverHeight = 148.dp,
+                        coverHeight = 96.dp,
                         cover = {
                             Pill(
                                 countdownLabel(event, todayEpochDay()),
@@ -160,7 +160,7 @@ fun EventDetailScreen(
                             )
                             Text(
                                 event.name,
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.titleLarge,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.align(Alignment.BottomStart),
@@ -180,7 +180,26 @@ fun EventDetailScreen(
                         }
                     }
                     if (event.description.isNotBlank()) {
-                        Text(event.description, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Three lines to start with; tap for the rest.
+                        var expanded by rememberSaveable { mutableStateOf(false) }
+                        var clipped by remember { mutableStateOf(false) }
+                        Column(Modifier.clickable(enabled = clipped || expanded) { expanded = !expanded }) {
+                            Text(
+                                event.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                                overflow = TextOverflow.Ellipsis,
+                                onTextLayout = { if (!expanded) clipped = it.hasVisualOverflow },
+                            )
+                            if (clipped || expanded) {
+                                Text(
+                                    if (expanded) "Show less" else "Read more",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
                     }
                     // Staff are checked in without applying, so only participants (and anyone who
                     // applied before becoming staff) see the application card.
@@ -281,7 +300,7 @@ private fun MyStatusCard(
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
         watermark = if (checkedIn || status == RegistrationStatus.CONFIRMED) Icons.Filled.Check else Icons.Filled.Email,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             when {
                 checkedIn -> Text("You're checked in.", style = MaterialTheme.typography.titleMedium)
                 !upcoming -> Text(
@@ -358,7 +377,7 @@ private fun MyStatusCard(
 @Composable
 private fun ApplicationsCard(counts: Map<RegistrationStatus, Int>, onOpen: () -> Unit) {
     AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Email) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Applications", style = MaterialTheme.typography.titleMedium)
             Text(RegistrationStatus.entries.joinToString(" · ") { "${counts[it] ?: 0} ${it.label.lowercase()}" })
             Button(onClick = onOpen) {
@@ -378,7 +397,7 @@ private fun TeamCard(
     onOpen: () -> Unit,
 ) {
     AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Face) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Your team", style = MaterialTheme.typography.titleMedium)
             when {
                 team != null -> {
@@ -413,7 +432,7 @@ private fun TeamCard(
 @Composable
 private fun ProjectsCard(count: Int, role: Role, onOpen: () -> Unit) {
     AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Star) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Projects", style = MaterialTheme.typography.titleMedium)
             Text(if (role.canJudge) "$count assigned to you" else "$count submitted")
             Button(onClick = onOpen, enabled = count > 0) {
@@ -571,7 +590,7 @@ private fun LazyListScope.attendance(
     onOpenPerson: (String) -> Unit,
 ) {
     item {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Attendance", style = MaterialTheme.typography.titleMedium)
             val summary = state.summary
             if (summary == null) {
@@ -607,13 +626,15 @@ private fun LazyListScope.attendance(
             headlineContent = { Text(arrival.user?.name ?: "Unknown") },
             supportingContent = {
                 Text(
-                    listOfNotNull(arrival.user?.role?.label, arrival.user?.organization?.takeIf { it.isNotBlank() })
-                        .joinToString(" · "),
+                    listOfNotNull(
+                        arrival.user?.role?.label,
+                        arrival.user?.organization?.takeIf { it.isNotBlank() },
+                        "$time, ${if (arrival.checkIn.method == CheckInMethod.QR) "QR" else "manual"}",
+                    ).joinToString(" · "),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             },
-            overlineContent = { Text("$time · ${if (arrival.checkIn.method == CheckInMethod.QR) "QR" else "Manual"}") },
             trailingContent = if (me.role.canCheckIn) {
                 {
                     IconButton(onClick = { vm.undoCheckIn(arrival.checkIn.userId) }) {

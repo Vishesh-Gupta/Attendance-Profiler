@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.profile
 
+import androidx.compose.foundation.layout.FlowRow
 import com.example.android.htn.ui.components.StatGrid
 import com.example.android.htn.ui.components.StatItem
 import androidx.compose.material.icons.filled.DateRange
@@ -174,29 +175,30 @@ fun ProfileScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onOpenTab: (St
     AppScaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Avatar(me.name, size = 56.dp)
+                        Avatar(me.name, size = 48.dp)
                         Column(Modifier.weight(1f)) {
                             Text(
                                 greetingFor(remember { LocalTime.now().hour }),
-                                style = MaterialTheme.typography.bodyLarge,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Text(me.name, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(me.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            // Wraps under the badge when the two don't fit side by side.
+                            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                RoleBadge(me.role)
+                                Text(
+                                    me.organization.ifBlank { me.email },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         NeuIconButton(Icons.Filled.Settings, "Settings", onClick = { showSettings = true })
                         NeuIconButton(Icons.AutoMirrored.Filled.ExitToApp, "Sign out", onClick = { app.authRepository.signOut() })
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RoleBadge(me.role)
-                        Text(
-                            listOf(me.organization, me.email).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                     home?.nextUp?.let { NextUpCard(it, me, pending, onOpen = { onOpenEvent(it.event.id) }) }
                     PassCard(me, onClick = { showPass = true })
@@ -281,45 +283,50 @@ private fun roleStats(repository: AttendanceRepository, me: UserProfile): Flow<R
 
 @Composable
 private fun RoleSection(role: Role, stats: RoleStats, onOpenTab: (String) -> Unit) {
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            when (role) {
-                Role.PARTICIPANT -> "Your projects"
-                Role.JUDGE -> "Your judging"
-                Role.VOLUNTEER -> "Your check-in shifts"
-                Role.ORGANIZER -> "Overview"
-            },
-            style = MaterialTheme.typography.titleMedium,
-        )
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The heading and its shortcut share a line.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when (role) {
+                    Role.PARTICIPANT -> "Your projects"
+                    Role.JUDGE -> "Your judging"
+                    Role.VOLUNTEER -> "Your check-in shifts"
+                    Role.ORGANIZER -> "Overview"
+                },
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            stats.action?.let { route ->
+                TextButton(onClick = { onOpenTab(route) }, contentPadding = PaddingValues(horizontal = 8.dp), modifier = Modifier.height(32.dp)) {
+                    Text(
+                        when (role) {
+                            Role.PARTICIPANT -> "My projects"
+                            Role.JUDGE -> "Go to judging"
+                            Role.VOLUNTEER -> "Go to check-in"
+                            Role.ORGANIZER -> "See everyone"
+                        }
+                    )
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
         stats.people?.let { people ->
-            AppCard(Modifier.fillMaxWidth().padding(bottom = 6.dp), watermark = Icons.Filled.Person) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${people.sumOf { it.second }}", style = MaterialTheme.typography.displaySmall)
+            AppCard(Modifier.fillMaxWidth(), watermark = Icons.Filled.Person) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${people.sumOf { it.second }}", style = MaterialTheme.typography.headlineSmall)
                         Text(
                             "people with an account",
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 6.dp),
+                            modifier = Modifier.padding(bottom = 3.dp),
                         )
                     }
                     BreakdownBar(people)
                 }
             }
         }
-        StatGrid(stats.cards.map { StatItem(it.label, it.value, it.icon) }, Modifier.padding(vertical = 4.dp))
-        stats.action?.let { route ->
-            FilledTonalButton(onClick = { onOpenTab(route) }, modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    when (role) {
-                        Role.PARTICIPANT -> "My projects"
-                        Role.JUDGE -> "Go to judging"
-                        Role.VOLUNTEER -> "Open events to check people in"
-                        Role.ORGANIZER -> "See everyone"
-                    }
-                )
-            }
-        }
+        StatGrid(stats.cards.map { StatItem(it.label, it.value, it.icon) })
     }
 }
 
@@ -328,7 +335,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.attendanceSection(
     onOpenEvent: (String) -> Unit,
 ) {
     item {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Your attendance", style = MaterialTheme.typography.titleMedium)
             ProfileStats(profile)
         }
@@ -346,19 +353,19 @@ private fun NextUpCard(next: NextUp, me: UserProfile, pending: Int, onOpen: () -
         accentKey = event.id,
         onClick = onOpen,
         cover = {
-            Text("NEXT UP", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.TopStart))
+            Text("NEXT UP", style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterStart))
             Pill(
                 countdownLabel(event, today),
-                modifier = Modifier.align(Alignment.BottomStart),
+                modifier = Modifier.align(Alignment.CenterEnd),
                 container = MaterialTheme.colorScheme.surface,
                 content = MaterialTheme.colorScheme.onSurface,
             )
         },
     ) {
-        Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(event.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(
             listOf(formatEventDates(event), event.location).filter { it.isNotBlank() }.joinToString(" · "),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
         )
         val checkInOpens = "Check-in starts ${formatEpochDay(event.checkInOpensEpochDay)}."
         if (me.role == Role.PARTICIPANT || next.status != null) {
@@ -414,15 +421,15 @@ private fun PassCard(me: UserProfile, onClick: () -> Unit) {
         ),
     ) {
         Row(
-            Modifier.padding(14.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Surface(shape = MaterialTheme.shapes.small, color = Color.White) {
-                QrCode(QrPass.encode(me.uid), contentDescription = null, modifier = Modifier.padding(4.dp).size(56.dp))
+                QrCode(QrPass.encode(me.uid), contentDescription = null, modifier = Modifier.padding(3.dp).size(38.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text("Show my check-in pass", style = MaterialTheme.typography.titleMedium)
+                Text("Show my check-in pass", style = MaterialTheme.typography.titleSmall)
                 Text("One code for every event's check-in desk", style = MaterialTheme.typography.bodySmall)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)

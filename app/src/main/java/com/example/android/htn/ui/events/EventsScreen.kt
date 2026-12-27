@@ -239,10 +239,10 @@ private fun LazyListScope.eventRows(rows: List<EventRow>, onOpenEvent: (String) 
 private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
     val event = row.event
     HeroCard(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         accentKey = event.id,
         onClick = onClick,
-        coverHeight = 132.dp,
+        coverHeight = 72.dp,
         cover = {
             Pill(
                 countdownLabel(event, todayEpochDay()),
@@ -252,7 +252,7 @@ private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
             )
         },
     ) {
-        Text(event.name, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(event.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         IconLine(Icons.Filled.DateRange, formatEventDates(event))
         if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
         EventPills(row)
@@ -284,7 +284,7 @@ private fun EventCard(row: EventRow, onClick: () -> Unit) {
     val over = event.isOver(todayEpochDay())
     AppCard(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Row(
             Modifier.padding(12.dp),

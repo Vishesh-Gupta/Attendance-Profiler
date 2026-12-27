@@ -222,6 +222,9 @@ Every screen shares one look, defined in `ui/components/Surfaces.kt`:
   watermark icon in the corner. Coloured cards are reserved for status.
 - **Pictures:** there are no bundled images. Each event gets generated cover art (`CoverArt`) and
   empty and welcome screens get an `Illustration`, both built from Material shapes in theme colours.
+- **Density:** layouts are compact so more fits before you scroll: list rows are two lines tall,
+  stat tiles carry their icon in the corner, attendance fits in one card, headings share a line
+  with their shortcut, and long descriptions start at three lines with "Read more".
 - **Motion:** cards ease in, numbers count up, the attendance ring sweeps, screens fade and scale
   between each other, and the cover art and backdrop drift slowly.
 
