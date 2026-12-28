@@ -22,7 +22,7 @@ camera scanner in particular is untested.
 
 ## Building
 
-You need a Mac with Xcode 16 or later.
+You need a Mac with Xcode 26 or later. (Xcode 16 still builds it, without the Liquid Glass bottom bar.)
 
 ```sh
 brew install xcodegen
@@ -69,7 +69,7 @@ the screenshots are for checking the layout by eye.
 cd firebase
 npx firebase emulators:exec --only auth,firestore --project demo-attendance \
   "node seed.mjs && cd ../ios && xcodebuild test -project AttendanceProfiler.xcodeproj \
-   -scheme AttendanceProfiler -destination 'platform=iOS Simulator,name=iPhone 16'"
+   -scheme AttendanceProfiler -destination 'platform=iOS Simulator,name=iPhone 17'"
 ```
 
 The `iOS` workflow runs the rules tests and this tour on every push that touches `ios/`, and
@@ -82,6 +82,10 @@ uploads the screenshots as the `ios-screenshots` artifact.
   Auto / Light / Dark setting on the Home screen.
 - **Navigation.** Standard iOS: a tab bar, swipe back, large titles on the tab screens, and sheets
   for the pass, settings and the scanner.
+- **Bottom bar.** On iOS 26 and later the tab bar is Liquid Glass: it floats over the content,
+  shrinks to the current tab as you scroll down, and carries a "Show my check-in pass" button, so
+  the pass is one tap away from every tab. On iOS 17 and 18 the bar is frosted and the pass is a
+  card on Home.
 - **Scanner.** AVFoundation rather than Google's code scanner, so it needs camera permission.
 - **Keeping the two in step.** The Firestore layout and the limits it enforces live in
   `../firebase/firestore.rules`. A change to the rules, to a model, or to a limit such as the team

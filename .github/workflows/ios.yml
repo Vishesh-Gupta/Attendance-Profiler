@@ -18,7 +18,8 @@ concurrency:
 jobs:
   tour:
     name: Rules tests, build and screen tour
-    runs-on: macos-15
+    # macOS 26 has Xcode 26, whose SDK the Liquid Glass bottom bar needs.
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -54,9 +55,10 @@ jobs:
       - name: Walk the app
         working-directory: firebase
         env:
-          SIMULATOR: ${{ vars.IOS_SIMULATOR || 'iPhone 16' }}
+          SIMULATOR: ${{ vars.IOS_SIMULATOR || 'iPhone 17' }}
         run: |
           set -o pipefail
+          xcodebuild -version
           # Booting it first keeps it running afterwards, so its log can be collected.
           xcrun simctl boot "$SIMULATOR" || true
           npx firebase emulators:exec --only auth,firestore --project demo-attendance \
