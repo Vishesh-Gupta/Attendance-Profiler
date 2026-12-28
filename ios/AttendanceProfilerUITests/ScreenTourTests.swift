@@ -137,16 +137,12 @@ final class ScreenTourTests: XCTestCase {
         guard email.waitForExistence(timeout: 30) else { throw Missing(description: "no sign-in screen") }
         email.tap()
         email.typeText("\(account)@demo.test")
-        let secure = app.secureTextFields["Password"]
+        let secure = app.textFields["Password"]
         secure.tap()
         secure.typeText(password)
         // Tapping the heading puts the keyboard away so the button is on screen.
         app.staticTexts["Attendance Profiler"].tap()
         try tap(app.buttons["auth.submit"])
-        // iOS offers to save the password; that would cover the screen.
-        let notNow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Not Now"]
-        if notNow.waitForExistence(timeout: 6) { notNow.tap() }
-        if app.buttons["Not Now"].exists { app.buttons["Not Now"].tap() }
         guard app.tabBars.buttons["Home"].waitForExistence(timeout: 30) else { throw Missing(description: "didn't reach Home after signing in as \(account)") }
         settle()
     }

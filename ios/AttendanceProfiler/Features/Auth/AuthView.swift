@@ -63,9 +63,16 @@ struct AuthView: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .appField()
-        SecureField("Password", text: $password)
-            .textContentType(Backend.underTest ? .oneTimeCode : (signUp ? .newPassword : .password))
-            .appField()
+        if Backend.underTest {
+            TextField("Password", text: $password)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .appField()
+        } else {
+            SecureField("Password", text: $password)
+                .textContentType(signUp ? .newPassword : .password)
+                .appField()
+        }
         if signUp {
             Text("At least \(minPasswordLength) characters")
                 .font(.caption)

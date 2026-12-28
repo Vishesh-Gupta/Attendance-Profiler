@@ -9,7 +9,7 @@ enum Backend {
     /// False when the app has no GoogleService-Info.plist and isn't using the emulators.
     private(set) static var configured = false
 
-    /// True when a UI test is driving the app. It turns off password autofill, whose "Save
+    /// True when a UI test is driving the app. It swaps the password field for a plain one, because a secure field's "Save
     /// Password?" prompt would cover the screen.
     static let underTest = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
 
@@ -23,7 +23,12 @@ enum Backend {
             options.apiKey = "emulator"
             FirebaseApp.configure(options: options)
             Auth.auth().useEmulator(withHost: emulatorHost, port: 9099)
-            Firestore.firestore().useEmulator(withHost: emulatorHost, port: 8080)
+            // Set directly rather than with useEmulator(), which left TLS switched on.
+            let settings = FirestoreSettings()
+            settings.host = "\(emulatorHost):8080"
+            settings.isSSLEnabled = false
+            settings.cacheSettings = MemoryCacheSettings()
+            Firestore.firestore().settings = settings
             configured = true
         } else if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
             FirebaseApp.configure()
