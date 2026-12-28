@@ -80,6 +80,7 @@ struct HomeView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .statusBarBackdrop()
         .appScreen()
         .messageBanner($message)
         .sheet(isPresented: $showPass) { PassSheet(me: me) }

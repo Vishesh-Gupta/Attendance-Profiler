@@ -58,13 +58,22 @@ struct BlobShape: Shape {
 }
 
 extension View {
-    /// Puts the shared backdrop behind a screen and hides the system's own list and bar backgrounds.
+    /// Puts the shared backdrop behind a screen and hides the system's own list background. The
+    /// navigation bar keeps its standard behaviour: clear at the top, frosted once content scrolls
+    /// under it, so the title stays readable.
     func appScreen() -> some View {
         self
             .scrollContentBackground(.hidden)
             .background(AppBackground())
-            .toolbarBackground(.hidden, for: .navigationBar)
             .tint(Palette.primary)
+    }
+
+    /// For a screen with no navigation bar: frosts the status bar area so scrolled content doesn't
+    /// run under the clock.
+    func statusBarBackdrop() -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(.ultraThinMaterial)
+        }
     }
 
     /// Fades and lifts content into place the first time it is shown.

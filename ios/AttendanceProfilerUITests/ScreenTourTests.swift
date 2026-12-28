@@ -33,6 +33,7 @@ final class ScreenTourTests: XCTestCase {
             scrollDown(); snap("org-home-2")
             try openTab("Events"); snap("org-events")
             scrollDown(); snap("org-events-2")
+            scrollToTop()
             try tap(app.buttons["Calendar"]); snap("org-calendar")
             try tap(app.buttons["List"])
             scrollToTop()
@@ -64,7 +65,8 @@ final class ScreenTourTests: XCTestCase {
             try signIn("ada")
             snap("ada-home")
             scrollDown(); snap("ada-home-2")
-            try tap(app.staticTexts["Show my check-in pass"].firstMatch, scrolling: true)
+            scrollToTop()
+            try tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Show my check-in pass'")).firstMatch)
             snap("ada-pass")
             try tap(app.buttons["Done"])
             try openTab("Events"); snap("ada-events")
@@ -95,13 +97,18 @@ final class ScreenTourTests: XCTestCase {
         part("sign out volunteer") { try signOut() }
 
         part("dark mode") {
-            XCUIDevice.shared.appearance = .dark
+            // Starts the app again with the Dark setting chosen, as the Home screen's settings would.
+            app.terminate()
+            app.launchArguments += ["-appearance.mode", "dark"]
+            launch()
             try signIn("longname")
             snap("dark-home")
+            scrollDown(); snap("dark-home-2")
             try openTab("Events"); snap("dark-events")
             try openEvent(currentEvent); snap("dark-event")
+            scrollDown(); snap("dark-event-2")
+            try openTab("My projects"); snap("dark-projects")
         }
-        XCUIDevice.shared.appearance = .light
 
         XCTAssertTrue(problems.isEmpty, "Some screens could not be reached:\n" + problems.joined(separator: "\n"))
     }
@@ -144,6 +151,8 @@ final class ScreenTourTests: XCTestCase {
         app.staticTexts["Attendance Profiler"].tap()
         try tap(app.buttons["auth.submit"])
         guard app.tabBars.buttons["Home"].waitForExistence(timeout: 30) else { throw Missing(description: "didn't reach Home after signing in as \(account)") }
+        // Home shows a spinner until its data arrives.
+        _ = app.staticTexts["Your attendance"].waitForExistence(timeout: 20)
         settle()
     }
 

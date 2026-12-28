@@ -289,9 +289,9 @@ struct StepTracker: View {
                             }
                     }
                     Text(label)
-                        .font(.caption2)
+                        .font(.caption.weight(.medium))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        .minimumScaleFactor(0.8)
                         .opacity(finished ? 1 : 0.7)
                 }
                 .frame(maxWidth: .infinity)
