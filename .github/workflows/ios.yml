@@ -14,53 +14,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# One job, because GitHub's Mac runners are scarce and separate jobs each wait in the queue.
 jobs:
-  core:
-    name: Rules package tests
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Test AttendanceCore
-        working-directory: ios/AttendanceCore
-        run: swift test
-
-  app:
-    name: Build the app
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Generate the Xcode project
-        working-directory: ios
-        run: |
-          brew install xcodegen
-          xcodegen
-
-      - name: Build for the iOS Simulator
-        working-directory: ios
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project AttendanceProfiler.xcodeproj \
-            -scheme AttendanceProfiler \
-            -destination 'generic/platform=iOS Simulator' \
-            -skipPackagePluginValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            | tee build.log | grep -E "error:|warning: unre|BUILD|Compiling|\*\*" || true
-          grep -q "BUILD SUCCEEDED" build.log
-
-      - name: Upload the build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-build-log
-          path: ios/build.log
-          if-no-files-found: ignore
-
   tour:
-    name: Screen tour in the Simulator
+    name: Rules tests, build and screen tour
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -78,6 +35,10 @@ jobs:
           cache-dependency-path: |
             firebase/package-lock.json
             firebase/functions/package-lock.json
+
+      - name: Test the rules package
+        working-directory: ios/AttendanceCore
+        run: swift test
 
       - name: Install dependencies
         working-directory: firebase
