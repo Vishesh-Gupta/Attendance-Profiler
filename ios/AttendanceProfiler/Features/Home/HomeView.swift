@@ -70,7 +70,8 @@ struct HomeView: View {
                 Button { showPass = true } label: { PassCard(me: me) }
                     .buttonStyle(.plain)
             }
-            roleSection
+            // Shown once its numbers have arrived, so it never reads "0 people" while loading.
+            if roleLoaded { roleSection }
             if events.loaded && myCheckIns.loaded && myRegistrations.loaded {
                 SectionHeader(title: "Your attendance")
                 ProfileStatsCard(profile: profile)
@@ -98,6 +99,11 @@ struct HomeView: View {
     }
 
     // MARK: Role numbers
+
+    private var roleLoaded: Bool {
+        events.loaded && myProjects.loaded && assigned.loaded && myScores.loaded
+            && allCheckIns.loaded && allProjects.loaded && users.loaded
+    }
 
     @ViewBuilder
     private var roleSection: some View {
