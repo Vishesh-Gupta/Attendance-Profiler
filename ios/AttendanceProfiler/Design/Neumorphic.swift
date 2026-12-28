@@ -6,11 +6,17 @@ import SwiftUI
 extension View {
     /// Fills the view's background with a raised, moulded shape.
     func neuRaised(cornerRadius: CGFloat = Corner.large, fill: Color = Palette.neuSurface, elevation: CGFloat = 6) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        // Worked out first: inline, the arithmetic made the expression too slow to type-check.
+        let shadow: Color = Palette.neuShadow.opacity(0.55)
+        let highlight: Color = Palette.neuHighlight.opacity(0.9)
+        let down: CGFloat = elevation * 0.7
+        let up: CGFloat = elevation * -0.6
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background(
+            shape
                 .fill(fill)
-                .shadow(color: Palette.neuShadow.opacity(0.55), radius: elevation, x: elevation * 0.7, y: elevation * 0.7)
-                .shadow(color: Palette.neuHighlight.opacity(0.9), radius: elevation, x: -elevation * 0.6, y: -elevation * 0.6)
+                .shadow(color: shadow, radius: elevation, x: down, y: down)
+                .shadow(color: highlight, radius: elevation, x: up, y: up)
         )
     }
 
