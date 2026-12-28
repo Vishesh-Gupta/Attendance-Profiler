@@ -65,6 +65,8 @@ extension View {
         self
             .scrollContentBackground(.hidden)
             .background(AppBackground())
+            // Always frosted: left automatic, the tab bar turned clear over a form's last fields.
+            .toolbarBackground(.visible, for: .tabBar)
             .tint(Palette.primary)
     }
 

@@ -9,6 +9,10 @@ Hack the North, and profiling everyone by their attendance history across events
 Organizers, participants, judges and volunteers all use the same app. What each person can do
 depends on their role.
 
+There is also a native **iPhone app** (SwiftUI) in [`ios/`](ios/README.md) with the same features
+and look. Both apps use the same Firebase project, so people can mix Android and iPhone at one
+event.
+
 ## Roles
 
 After signing in, everyone lands on their **Profile**. Each role gets its own tabs and only sees
@@ -194,6 +198,7 @@ app/src/main/java/com/example/android/htn/
 ├── profiling/   AttendanceProfiler (attendance profiles, event stats) and Judging (leaderboard)
 └── ui/          Compose screens: auth, profile, events + calendar + check-in desk, projects, people
 firebase/        Firestore security rules, indexes, the email Cloud Function, and their tests
+ios/             The iPhone app (SwiftUI). See ios/README.md
 ```
 
 ## Design
@@ -305,3 +310,6 @@ GitHub Actions runs on every pull request and on every push to `main`:
 - **Firebase** (`.github/workflows/firebase.yml`): installs `firebase/` and `firebase/functions/`
   and runs `npm test`, which tests the security rules, email templates and Cloud Functions on the
   Firestore and Functions emulators.
+- **iOS** (`.github/workflows/ios.yml`): on a Mac runner, tests the shared rules package, builds
+  the iPhone app and walks every screen in the Simulator against sample data. Screenshots are
+  uploaded as `ios-screenshots`. It runs on any push that changes `ios/`.

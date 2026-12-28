@@ -31,12 +31,31 @@ final class Repository {
 
     /// Listens to a query. A failed listener (typically permission denied right after sign-out or a
     /// role change) reports an empty list rather than leaving the screen loading.
+    ///
+    /// The first answer often comes from the offline cache and can be a fragment (one person, no
+    /// projects) that the server corrects a moment later. That first cached answer is held back
+    /// briefly so screens don't flash wrong totals; offline, it is shown after the wait.
     private func listen<T>(_ query: Query, _ parse: @escaping (DocumentSnapshot) -> T?, _ onChange: @escaping ([T]) -> Void) -> Subscription {
+        var first = true
+        var held: DispatchWorkItem?
         let registration = query.addSnapshotListener { snapshot, error in
             if let error { log.error("Firestore listener failed: \(String(describing: error), privacy: .public)") }
-            onChange(snapshot?.documents.compactMap(parse) ?? [])
+            let items = snapshot?.documents.compactMap(parse) ?? []
+            held?.cancel()
+            held = nil
+            if first, snapshot?.metadata.isFromCache == true {
+                let work = DispatchWorkItem { onChange(items) }
+                held = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+            } else {
+                onChange(items)
+            }
+            first = false
         }
-        return Subscription { registration.remove() }
+        return Subscription {
+            held?.cancel()
+            registration.remove()
+        }
     }
 
     private func listen<T>(_ document: DocumentReference, _ parse: @escaping (DocumentSnapshot) -> T?, _ onChange: @escaping (T?) -> Void) -> Subscription {

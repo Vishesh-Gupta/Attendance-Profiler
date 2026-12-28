@@ -214,8 +214,9 @@ final class ScreenTourTests: XCTestCase {
 
     private func scrollDown() {
         let window = app.windows.firstMatch
-        window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        // Along the left edge, where no text box or slider takes the drag for itself.
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.25)))
         settle()
     }
 

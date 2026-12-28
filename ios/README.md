@@ -4,10 +4,9 @@ A native SwiftUI app with the same features, backend and look as the Android app
 Both apps read and write the same Firebase project, so an organizer on Android and a participant
 on iPhone see the same events, applications, teams and results.
 
-> **Not yet built.** This code was written without access to a Mac, so the app has never been
-> compiled or run. The rules package (`AttendanceCore`) is tested; the screens and the Firebase
-> layer have only been syntax-checked. Expect to fix some compiler errors the first time you open
-> it in Xcode.
+The `iOS` workflow builds it on a Mac runner and walks every screen in the Simulator against the
+sample data (see [Screen tour](#screen-tour)). It has not been run on a real iPhone yet, so the
+camera scanner in particular is untested.
 
 ## What's here
 
@@ -18,6 +17,7 @@ on iPhone see the same events, applications, teams and results.
 | `AttendanceProfiler/Data/` | Firebase: sign-in (`AuthService`), every read and write (`Repository`, which follows the Android `AttendanceRepository` function for function), and `Live`, which keeps a screen's data up to date. |
 | `AttendanceProfiler/Design/` | The shared look: palette, backdrop, moulded (neumorphic) cards and rows, stat tiles, hero cards with generated cover art, badges, the attendance ring, QR codes and the camera scanner. |
 | `AttendanceProfiler/Features/` | The screens: sign-in, Home, events and the check-in desk, applications, people, teams and projects, judging and results. |
+| `AttendanceProfilerUITests/` | The screen tour: signs in as each role and saves a screenshot of every screen. |
 | `project.yml` | The project definition for [XcodeGen](https://github.com/yonaskolb/XcodeGen). The Xcode project itself is generated, not checked in. |
 
 ## Building
@@ -57,6 +57,23 @@ real device; the Simulator has no camera, so use manual search at the check-in d
 cd ios/AttendanceCore
 swift test
 ```
+
+## Screen tour
+
+`AttendanceProfilerUITests` signs in as an organizer, a participant, a judge and a volunteer against
+the emulators filled with sample data, opens every screen, and saves screenshots to
+`/tmp/attendance-ios-screenshots` (or `$SCREENSHOT_DIR`). It fails if a screen can't be reached;
+the screenshots are for checking the layout by eye.
+
+```sh
+cd firebase
+npx firebase emulators:exec --only auth,firestore --project demo-attendance \
+  "node seed.mjs && cd ../ios && xcodebuild test -project AttendanceProfiler.xcodeproj \
+   -scheme AttendanceProfiler -destination 'platform=iOS Simulator,name=iPhone 16'"
+```
+
+The `iOS` workflow runs the rules tests and this tour on every push that touches `ios/`, and
+uploads the screenshots as the `ios-screenshots` artifact.
 
 ## How it differs from Android
 
