@@ -32,25 +32,29 @@ final class Repository {
     /// Listens to a query. A failed listener (typically permission denied right after sign-out or a
     /// role change) reports an empty list rather than leaving the screen loading.
     ///
-    /// The first answer often comes from the offline cache and can be a fragment (one person, no
-    /// projects) that the server corrects a moment later. That first cached answer is held back
-    /// briefly so screens don't flash wrong totals; offline, it is shown after the wait.
+    /// Until the server has answered once, what arrives is whatever the offline cache happens to
+    /// hold, which can be a fragment (one person, no projects). Those early answers are held back
+    /// so screens don't flash wrong totals; offline, the cached answer is shown after a short wait.
     private func listen<T>(_ query: Query, _ parse: @escaping (DocumentSnapshot) -> T?, _ onChange: @escaping ([T]) -> Void) -> Subscription {
-        var first = true
+        var delivered = false
         var held: DispatchWorkItem?
-        let registration = query.addSnapshotListener { snapshot, error in
+        // Metadata changes are included so the listener hears when the server confirms the cache.
+        let registration = query.addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
             if let error { log.error("Firestore listener failed: \(String(describing: error), privacy: .public)") }
             let items = snapshot?.documents.compactMap(parse) ?? []
             held?.cancel()
             held = nil
-            if first, snapshot?.metadata.isFromCache == true {
-                let work = DispatchWorkItem { onChange(items) }
+            if !delivered, snapshot?.metadata.isFromCache == true {
+                let work = DispatchWorkItem {
+                    delivered = true
+                    onChange(items)
+                }
                 held = work
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: work)
             } else {
+                delivered = true
                 onChange(items)
             }
-            first = false
         }
         return Subscription {
             held?.cancel()

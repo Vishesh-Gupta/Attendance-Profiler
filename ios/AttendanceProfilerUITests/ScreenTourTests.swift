@@ -165,9 +165,13 @@ final class ScreenTourTests: XCTestCase {
     }
 
     private func openTab(_ name: String) throws {
-        // A glass tab bar shrinks to the current tab after scrolling down; scrolling up restores it.
+        // A glass tab bar shrinks to the current tab after scrolling down; tapping it opens it again.
         let button = app.tabBars.buttons[name]
-        if !(button.exists && button.isHittable) { scrollToTop() }
+        if !(button.exists && button.isHittable) {
+            scrollToTop()
+            let current = app.tabBars.buttons.firstMatch
+            if !(button.exists && button.isHittable), current.exists { current.tap(); settle() }
+        }
         try tap(button)
         settle()
     }
