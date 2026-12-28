@@ -9,6 +9,10 @@ enum Backend {
     /// False when the app has no GoogleService-Info.plist and isn't using the emulators.
     private(set) static var configured = false
 
+    /// True when a UI test is driving the app. It turns off password autofill, whose "Save
+    /// Password?" prompt would cover the screen.
+    static let underTest = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
+
     static func start() {
         guard FirebaseApp.app() == nil else { configured = true; return }
         let emulatorHost = ProcessInfo.processInfo.environment["FIREBASE_EMULATOR_HOST"] ?? ""

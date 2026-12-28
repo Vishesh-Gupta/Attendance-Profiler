@@ -110,6 +110,7 @@ final class ScreenTourTests: XCTestCase {
 
     private func launch() {
         app.launchEnvironment["FIREBASE_EMULATOR_HOST"] = ProcessInfo.processInfo.environment["FIREBASE_EMULATOR_HOST"] ?? "127.0.0.1"
+        app.launchEnvironment["UI_TESTING"] = "1"
         app.launch()
     }
 
@@ -119,7 +120,9 @@ final class ScreenTourTests: XCTestCase {
         do {
             try XCTContext.runActivity(named: name) { _ in try steps() }
         } catch {
-            problems.append("\(name): \(error)")
+            // What the screen was showing helps explain why the step couldn't go on.
+            let onScreen = app.staticTexts.allElementsBoundByIndex.prefix(12).map(\.label).joined(separator: " | ")
+            problems.append("\(name): \(error) [on screen: \(onScreen)]")
             snap("problem-" + name.replacingOccurrences(of: " ", with: "-"))
             recover()
         }

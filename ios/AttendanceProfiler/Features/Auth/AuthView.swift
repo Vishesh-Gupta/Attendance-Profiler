@@ -64,7 +64,7 @@ struct AuthView: View {
             .autocorrectionDisabled()
             .appField()
         SecureField("Password", text: $password)
-            .textContentType(signUp ? .newPassword : .password)
+            .textContentType(Backend.underTest ? .oneTimeCode : (signUp ? .newPassword : .password))
             .appField()
         if signUp {
             Text("At least \(minPasswordLength) characters")
