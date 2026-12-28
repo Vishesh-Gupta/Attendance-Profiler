@@ -65,8 +65,11 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
             }
-            Button { showPass = true } label: { PassCard(me: me) }
-                .buttonStyle(.plain)
+            // With a glass tab bar the pass button rides on the bar instead.
+            if !BottomBar.isGlass {
+                Button { showPass = true } label: { PassCard(me: me) }
+                    .buttonStyle(.plain)
+            }
             roleSection
             if events.loaded && myCheckIns.loaded && myRegistrations.loaded {
                 SectionHeader(title: "Your attendance")
@@ -271,7 +274,7 @@ private struct PassCard: View {
     }
 }
 
-private struct PassSheet: View {
+struct PassSheet: View {
     let me: UserProfile
     @Environment(\.dismiss) private var dismiss
 

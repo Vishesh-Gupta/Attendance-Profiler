@@ -65,8 +65,9 @@ extension View {
         self
             .scrollContentBackground(.hidden)
             .background(AppBackground())
-            // Always frosted: left automatic, the tab bar turned clear over a form's last fields.
-            .toolbarBackground(.visible, for: .tabBar)
+            // Before Liquid Glass the bar is kept frosted: left automatic, it turned clear over a
+            // form's last fields. A glass bar floats over the content and needs no backing.
+            .toolbarBackground(BottomBar.isGlass ? .automatic : .visible, for: .tabBar)
             .tint(Palette.primary)
     }
 

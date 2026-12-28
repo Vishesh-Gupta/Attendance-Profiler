@@ -84,6 +84,7 @@ struct MainTabs: View {
                     .tag(AppTab.projects)
             }
         }
+        .modifier(GlassBottomBar(me: me))
         .environmentObject(selection)
     }
 
@@ -111,3 +112,73 @@ struct MainTabs: View {
         }
     }
 }
+
+// MARK: - Liquid Glass bottom bar
+
+/// What the bottom of the screen can do on this phone.
+enum BottomBar {
+    /// True on iOS 26 and later, where the tab bar is Liquid Glass: it floats over the content,
+    /// shrinks as you scroll down, and carries the check-in pass button just above it.
+    static var isGlass: Bool {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) { return true }
+        #endif
+        return false
+    }
+}
+
+/// On iOS 26 and later, lets the glass tab bar shrink while scrolling and puts the check-in pass
+/// on it as an accessory, so the pass is one tap away from every tab. Earlier versions keep the
+/// standard tab bar and the pass card on Home.
+private struct GlassBottomBar: ViewModifier {
+    let me: UserProfile
+    @State private var showPass = false
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content
+                .tabBarMinimizeBehavior(.onScrollDown)
+                .tabViewBottomAccessory {
+                    PassAccessory { showPass = true }
+                }
+                .sheet(isPresented: $showPass) { PassSheet(me: me) }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+#if compiler(>=6.2)
+/// The pass button that rides on the glass tab bar. When the bar shrinks it sits inline beside
+/// the tabs, where there is only room for a short label.
+@available(iOS 26.0, *)
+private struct PassAccessory: View {
+    let action: () -> Void
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: "qrcode").font(.body.weight(.semibold))
+                Text(placement == .inline ? "My pass" : "Show my check-in pass")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if placement != .inline {
+                    Image(systemName: "chevron.up").font(.footnote.weight(.semibold))
+                }
+            }
+            .foregroundStyle(Palette.primary)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Show my check-in pass")
+    }
+}
+#endif
