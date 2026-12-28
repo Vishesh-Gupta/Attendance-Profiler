@@ -1,5 +1,6 @@
 package com.example.android.htn.ui.calendar
 
+import com.example.android.htn.ui.currentLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +37,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy")
 
@@ -77,7 +77,7 @@ fun EventCalendar(
         Row(Modifier.fillMaxWidth()) {
             CalendarModel.weekdayOrder().forEach {
                 Text(
-                    it.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                    it.getDisplayName(TextStyle.NARROW, currentLocale()),
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),

@@ -1,5 +1,10 @@
 package com.example.android.htn.ui.auth
 
+import com.example.android.htn.ui.components.BrandMark
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,11 +62,24 @@ fun AuthScreen() {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Attendance Profiler", style = MaterialTheme.typography.headlineMedium)
-        Text("Organizers, participants, judges and volunteers all sign in here.")
-        TabRow(selectedTabIndex = if (signUp) 1 else 0) {
-            Tab(selected = !signUp, onClick = { signUp = false; message = null }, text = { Text("Sign in") })
-            Tab(selected = signUp, onClick = { signUp = true; message = null }, text = { Text("Create account") })
+        BrandMark(Modifier.padding(top = 24.dp))
+        Text("Attendance Profiler", style = MaterialTheme.typography.headlineLarge)
+        Text(
+            "One app for organizers, participants, judges and volunteers.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            SegmentedButton(
+                selected = !signUp,
+                onClick = { signUp = false; message = null },
+                shape = SegmentedButtonDefaults.itemShape(0, 2),
+            ) { Text("Sign in") }
+            SegmentedButton(
+                selected = signUp,
+                onClick = { signUp = true; message = null },
+                shape = SegmentedButtonDefaults.itemShape(1, 2),
+            ) { Text("Create account") }
         }
         if (signUp) {
             OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true,
@@ -88,18 +104,19 @@ fun AuthScreen() {
             Button(
                 enabled = !busy && name.isNotBlank() && email.isNotBlank() && password.length >= MIN_PASSWORD_LENGTH,
                 onClick = { run { auth.signUp(name, email, password, organization) } },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Create account") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text("Create account", style = MaterialTheme.typography.titleMedium) }
             Text(
                 "Everyone starts as a participant. An organizer can make you a judge, volunteer or organizer.",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             Button(
                 enabled = !busy && email.isNotBlank() && password.isNotEmpty(),
                 onClick = { run { auth.signIn(email, password) } },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Sign in") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) { Text("Sign in", style = MaterialTheme.typography.titleMedium) }
             TextButton(
                 enabled = !busy && email.isNotBlank(),
                 onClick = { run { auth.sendPasswordReset(email); message = "Password reset email sent." } },
@@ -121,8 +138,9 @@ fun ProfileSetupScreen(user: AuthUser) {
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Finish setting up", style = MaterialTheme.typography.headlineMedium)
-        Text("Signed in as ${user.email}")
+        BrandMark(Modifier.padding(top = 24.dp))
+        Text("Finish setting up", style = MaterialTheme.typography.headlineLarge)
+        Text("Signed in as ${user.email}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(name, { name = it }, label = { Text("Full name") }, singleLine = true,
             modifier = Modifier.fillMaxWidth())
         OutlinedTextField(organization, { organization = it }, label = { Text("School / company (optional)") },
@@ -138,8 +156,8 @@ fun ProfileSetupScreen(user: AuthUser) {
                     finally { busy = false }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Continue") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        ) { Text("Continue", style = MaterialTheme.typography.titleMedium) }
         TextButton(onClick = { auth.signOut() }) { Text("Sign out") }
     }
 }
@@ -150,7 +168,8 @@ fun FirebaseSetupRequiredScreen() {
         Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Backend not configured", style = MaterialTheme.typography.headlineMedium)
+        BrandMark(Modifier.padding(top = 24.dp))
+        Text("Backend not configured", style = MaterialTheme.typography.headlineLarge)
         Text(
             "This build has no Firebase configuration. Create a Firebase project, enable Email/Password " +
                 "sign-in and Cloud Firestore, download google-services.json into the app/ folder, and rebuild. " +

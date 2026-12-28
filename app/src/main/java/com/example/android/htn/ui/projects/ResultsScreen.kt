@@ -1,5 +1,9 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.components.AppListItem
+import com.example.android.htn.ui.currentLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +16,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -39,7 +42,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 private data class ResultsState(
     val event: Event?,
@@ -68,9 +70,9 @@ fun ResultsScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
     }
     val state by stateFlow.collectAsStateWithLifecycle(initialValue = null)
 
-    Scaffold(topBar = { BackTopBar(state?.event?.name?.let { "$it results" }.orEmpty(), onBack) }) { padding ->
-        val s = state ?: return@Scaffold LoadingBox(Modifier.padding(padding))
-        val results = s.results ?: return@Scaffold EmptyMessage("Results haven't been published yet.", Modifier.padding(padding))
+    AppScaffold(topBar = { BackTopBar(state?.event?.name?.let { "$it results" }.orEmpty(), onBack) }) { padding ->
+        val s = state ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
+        val results = s.results ?: return@AppScaffold EmptyMessage("Results haven't been published yet.", Modifier.padding(padding))
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
                 Text(
@@ -83,20 +85,18 @@ fun ResultsScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
             s.myTeam?.let { team -> item { MyTeamScores(team, s.myScores) } }
             items(results.entries, key = { it.projectId }) { entry ->
                 val mine = entry.projectId == s.myTeam?.id
-                ListItem(
+                AppListItem(
                     leadingContent = {
                         Text(entry.rank?.let { "#$it" } ?: "–", style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(48.dp))
                     },
                     headlineContent = { Text(if (mine) "${entry.title} (your team)" else entry.title) },
                     supportingContent = { Text(entry.members.joinToString(", ")) },
                     trailingContent = {
-                        Text(entry.average?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Unscored",
+                        Text(entry.average?.let { String.format(currentLocale(), "%.1f", it) } ?: "Unscored",
                             style = MaterialTheme.typography.titleMedium)
                     },
-                    colors = if (mine) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    else ListItemDefaults.colors(),
+                    highlighted = mine,
                 )
-                HorizontalDivider()
             }
         }
     }
@@ -104,7 +104,7 @@ fun ResultsScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
 
 @Composable
 private fun MyTeamScores(team: Project, scores: List<Score>) {
-    Card(
+    AppCard(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
     ) {
@@ -116,7 +116,7 @@ private fun MyTeamScores(team: Project, scores: List<Score>) {
             }
             Criterion.entries.forEach { c ->
                 val avg = scores.map { it.values[c] ?: 0 }.average()
-                Text("${c.label}: ${String.format(Locale.getDefault(), "%.1f", avg)} / ${Score.MAX}")
+                Text("${c.label}: ${String.format(currentLocale(), "%.1f", avg)} / ${Score.MAX}")
             }
             scores.forEachIndexed { index, score ->
                 Text("Judge ${index + 1}: ${score.total} / ${Score.MAX_TOTAL}", style = MaterialTheme.typography.titleSmall)

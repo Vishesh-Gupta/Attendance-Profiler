@@ -138,6 +138,20 @@ describe('events', () => {
     await assertFails(setDoc(doc(db('org'), 'events/bad'), { ...event('org'), endEpochDay: 199 }));
   });
 
+  test('organizers edit an event\'s details and dates; nobody else can', async () => {
+    const changes = { name: 'HTN (moved)', location: 'Toronto', description: 'New venue', startEpochDay: TODAY + 40, endEpochDay: TODAY + 42 };
+    await assertFails(updateDoc(doc(db('vol'), 'events/htn'), changes));
+    await assertFails(updateDoc(doc(db('ada'), 'events/htn'), { name: 'Hacked' }));
+    await assertSucceeds(updateDoc(doc(db('org'), 'events/htn'), changes));
+  });
+
+  test('edited events stay valid and keep their creator', async () => {
+    await assertFails(updateDoc(doc(db('org'), 'events/htn'), { name: '' }));
+    await assertFails(updateDoc(doc(db('org'), 'events/htn'), { endEpochDay: TODAY - 5 }));
+    await assertFails(updateDoc(doc(db('org'), 'events/htn'), { endEpochDay: TODAY + 60 }));
+    await assertFails(updateDoc(doc(db('org'), 'events/htn'), { createdBy: 'vol' }));
+  });
+
   test('any signed-in user can read events', async () => {
     await assertSucceeds(getDoc(doc(db('ada'), 'events/htn')));
   });
@@ -166,6 +180,18 @@ describe('check-ins', () => {
   test('volunteers and organizers can check people in', async () => {
     await assertSucceeds(setDoc(doc(db('vol'), 'events/htn/checkIns/ada'), checkIn('vol', 'ada')));
     await assertSucceeds(setDoc(doc(db('org'), 'events/htn/checkIns/judge'), checkIn('org', 'judge', { method: 'MANUAL' })));
+  });
+
+  test('the desk is only open from the day before an event until it ends', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const admin = ctx.firestore();
+      const event = { name: 'E', location: '', description: '', createdBy: 'org', createdAt: new Date() };
+      await setDoc(doc(admin, 'events/soon'), { ...event, startEpochDay: TODAY + 1, endEpochDay: TODAY + 2 });
+      await setDoc(doc(admin, 'events/later'), { ...event, startEpochDay: TODAY + 10, endEpochDay: TODAY + 10 });
+    });
+    await assertSucceeds(setDoc(doc(db('org'), 'events/soon/checkIns/vol'), checkIn('org', 'vol')));
+    await assertFails(setDoc(doc(db('org'), 'events/later/checkIns/vol'), checkIn('org', 'vol')));
+    await assertFails(setDoc(doc(db('org'), 'events/old/checkIns/vol'), checkIn('org', 'vol')));
   });
 
   test('participants and judges cannot check anyone in, including themselves', async () => {

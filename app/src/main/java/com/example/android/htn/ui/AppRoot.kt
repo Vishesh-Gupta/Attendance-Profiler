@@ -1,8 +1,14 @@
 package com.example.android.htn.ui
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import com.example.android.htn.ui.components.AppScaffold
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Star
@@ -32,7 +38,9 @@ import com.example.android.htn.ui.auth.ProfileSetupScreen
 import com.example.android.htn.ui.components.LoadingBox
 import com.example.android.htn.ui.events.ApplicationsScreen
 import com.example.android.htn.ui.events.EventDetailScreen
+import com.example.android.htn.ui.events.EventEditorScreen
 import com.example.android.htn.ui.events.EventsScreen
+import java.time.LocalDate
 import com.example.android.htn.ui.people.PeopleScreen
 import com.example.android.htn.ui.people.PersonScreen
 import com.example.android.htn.ui.profile.ProfileScreen
@@ -62,7 +70,7 @@ fun AppRoot() {
 }
 
 private enum class Tab(val route: String, val icon: ImageVector) {
-    PROFILE("profile", Icons.Filled.AccountCircle),
+    PROFILE("profile", Icons.Filled.Home),
     EVENTS("events", Icons.Filled.DateRange),
     PEOPLE("people", Icons.Filled.Person),
     PROJECTS("projects", Icons.Filled.Star),
@@ -70,11 +78,11 @@ private enum class Tab(val route: String, val icon: ImageVector) {
 
 /** Each role gets only the tabs it has data for. */
 private fun tabsFor(role: Role): List<Pair<Tab, String>> = when (role) {
-    Role.PARTICIPANT -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PROJECTS to "My projects")
-    Role.JUDGE -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PROJECTS to "Judging")
-    Role.VOLUNTEER -> listOf(Tab.PROFILE to "Profile", Tab.EVENTS to "Events")
+    Role.PARTICIPANT -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PROJECTS to "My projects")
+    Role.JUDGE -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PROJECTS to "Judging")
+    Role.VOLUNTEER -> listOf(Tab.PROFILE to "Home", Tab.EVENTS to "Events")
     Role.ORGANIZER -> listOf(
-        Tab.PROFILE to "Profile", Tab.EVENTS to "Events", Tab.PEOPLE to "People", Tab.PROJECTS to "Projects",
+        Tab.PROFILE to "Home", Tab.EVENTS to "Events", Tab.PEOPLE to "People", Tab.PROJECTS to "Projects",
     )
 }
 
@@ -92,10 +100,10 @@ private fun SignedInApp(me: UserProfile) {
     val tabs = tabsFor(me.role)
     val tabRoutes = tabs.map { it.first.route }.toSet()
 
-    Scaffold(
+    AppScaffold(
         bottomBar = {
             if (currentRoute in tabRoutes) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)) {
                     tabs.forEach { (tab, label) ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
@@ -116,11 +124,18 @@ private fun SignedInApp(me: UserProfile) {
             navController = navController,
             startDestination = Tab.PROFILE.route,
             modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+            // Screens ease in and out rather than cutting.
+            enterTransition = { fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.96f) },
+            exitTransition = { fadeOut(tween(120)) },
+            popEnterTransition = { fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 1.04f) },
+            popExitTransition = { fadeOut(tween(120)) },
         ) {
             composable(Tab.PROFILE.route) {
                 ProfileScreen(me, onOpenEvent = openEvent, onOpenTab = { if (it in tabRoutes) navController.openTab(it) })
             }
-            composable(Tab.EVENTS.route) { EventsScreen(me, onOpenEvent = openEvent) }
+            composable(Tab.EVENTS.route) {
+                EventsScreen(me, onOpenEvent = openEvent, onNewEvent = { navController.navigate("event-editor/new/${it.toEpochDay()}") })
+            }
             composable("events/{eventId}") { entry ->
                 val eventId = entry.arguments?.getString("eventId").orEmpty()
                 EventDetailScreen(
@@ -132,6 +147,7 @@ private fun SignedInApp(me: UserProfile) {
                     onOpenTeam = { navController.navigate("events/$eventId/team") },
                     onOpenResults = { navController.navigate("events/$eventId/results") },
                     onOpenApplications = { navController.navigate("events/$eventId/applications") },
+                    onEdit = { navController.navigate("event-editor/edit/$eventId") },
                 )
             }
             composable("events/{eventId}/results") { entry ->
@@ -173,6 +189,26 @@ private fun SignedInApp(me: UserProfile) {
             if (me.role.canSeeEveryone) {
                 composable("events/{eventId}/applications") { entry ->
                     ApplicationsScreen(entry.arguments?.getString("eventId").orEmpty(), me, onBack = back, onOpenPerson = openPerson)
+                }
+                composable("event-editor/new/{day}") { entry ->
+                    val day = entry.arguments?.getString("day")?.toLongOrNull() ?: LocalDate.now().toEpochDay()
+                    EventEditorScreen(
+                        eventId = null,
+                        initialDate = LocalDate.ofEpochDay(day),
+                        me = me,
+                        onBack = back,
+                        // Replace the form with the new event's page.
+                        onSaved = { id -> navController.navigate("events/$id") { popUpTo(Tab.EVENTS.route) } },
+                    )
+                }
+                composable("event-editor/edit/{eventId}") { entry ->
+                    EventEditorScreen(
+                        eventId = entry.arguments?.getString("eventId"),
+                        initialDate = LocalDate.now(),
+                        me = me,
+                        onBack = back,
+                        onSaved = { back() },
+                    )
                 }
                 composable(Tab.PEOPLE.route) { PeopleScreen(onOpenPerson = openPerson) }
                 composable("people/{uid}") { entry ->

@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.components.Avatar
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,23 +80,25 @@ fun TeamScreen(eventId: String, me: UserProfile, onBack: () -> Unit) {
     fun run(success: String? = null, block: suspend () -> Unit) {
         busy = true
         scope.launch {
-            try {
+            // Buttons come back as soon as the work is done, not when the message goes away.
+            val message = try {
                 block()
-                success?.let { snackbar.showSnackbar(it) }
+                success
             } catch (e: Exception) {
-                snackbar.showSnackbar(e.userMessage())
+                e.userMessage()
             } finally {
                 busy = false
             }
+            message?.let { snackbar.showSnackbar(it) }
         }
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(state?.team?.title ?: "Your team", onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val s = state ?: return@Scaffold LoadingBox(Modifier.padding(padding))
-        val event = s.event ?: return@Scaffold Text("This event no longer exists.", Modifier.padding(padding).padding(16.dp))
+        val s = state ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
+        val event = s.event ?: return@AppScaffold Text("This event no longer exists.", Modifier.padding(padding).padding(16.dp))
         val today = todayEpochDay()
         // Membership (create, join, leave) locks at the team deadline; details stay editable until the end.
         val teamsOpen = event.teamsOpen(today)
@@ -233,7 +238,7 @@ private fun JoinTeamSection(eventId: String, busy: Boolean, onError: (String) ->
 private fun TeamCodeCard(event: Event, team: Project) {
     val context = LocalContext.current
     val display = TeamCode.display(team.id)
-    Card(Modifier.fillMaxWidth()) {
+    AppCard(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -263,10 +268,15 @@ private fun TeamCodeCard(event: Event, team: Project) {
 
 @Composable
 private fun MembersCard(team: Project, me: UserProfile) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Team (${team.members.size}/${Project.MAX_TEAM_SIZE})", style = MaterialTheme.typography.titleSmall)
-            team.members.forEach { Text(if (it.uid == me.uid) "${it.name} (you)" else it.name) }
+            team.members.forEach { member ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Avatar(member.name, size = 32.dp)
+                    Text(if (member.uid == me.uid) "${member.name} (you)" else member.name)
+                }
+            }
         }
     }
 }

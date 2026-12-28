@@ -72,8 +72,17 @@ class EventDetailViewModel(
     private val attendance = combine(
         repository.event(eventId),
         repository.events(),
-        if (role.canCheckIn) repository.allCheckIns() else repository.checkInsOf(me.uid),
-        if (role.canCheckIn) repository.allRegistrations() else repository.registrationsOf(me.uid),
+        // Organizers profile people across every event; volunteers only need this event's desk.
+        when {
+            role.canSeeEveryone -> repository.allCheckIns()
+            role.canCheckIn -> repository.checkInsForEvent(eventId)
+            else -> repository.checkInsOf(me.uid)
+        },
+        when {
+            role.canSeeEveryone -> repository.allRegistrations()
+            role.canCheckIn -> repository.registrationsForEvent(eventId)
+            else -> repository.registrationsOf(me.uid)
+        },
         if (role.canCheckIn) repository.users() else flowOf(listOf(me)),
     ) { event, events, checkIns, registrations, users ->
         val usersById = users.associateBy { it.uid }

@@ -1,7 +1,37 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.foundation.layout.FlowRow
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.components.AppTopBar
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.LocationOn
+import com.example.android.htn.ui.countdownLabel
+import com.example.android.htn.ui.components.accentFor
+import com.example.android.htn.ui.components.IconLine
+import com.example.android.htn.ui.components.HeroCard
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.PaddingValues
+import java.time.format.TextStyle
+import com.example.android.htn.ui.currentLocale
+import com.example.android.htn.ui.theme.LocalStatusColors
+import com.example.android.htn.ui.components.StatusPill
+import com.example.android.htn.ui.components.Pill
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import com.example.android.htn.data.RegistrationStatus
+import com.example.android.htn.ui.components.EmptyState
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,10 +49,7 @@ import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -63,13 +90,18 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.FormatStyle
 
-private data class EventRow(val event: Event, val status: String?, val checkedInCount: Int?)
+private data class EventRow(
+    val event: Event,
+    val checkedIn: Boolean,
+    val application: RegistrationStatus?,
+    val checkedInCount: Int?,
+)
 
 private enum class EventsView(val label: String) { LIST("List"), CALENDAR("Calendar") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
+fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit, onNewEvent: (LocalDate) -> Unit) {
     val repository = rememberApp().repository
     val rowsFlow = remember(me.uid, me.role) {
         // Check-in staff see everyone's check-ins (for counts); everyone else only their own.
@@ -79,8 +111,7 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
             val mine = checkIns.filter { it.userId == me.uid }.map { it.eventId }.toSet()
             val applications = regs.associate { it.eventId to it.status }
             events.map { event ->
-                val status = if (event.id in mine) "Checked in" else applications[event.id]?.label
-                EventRow(event, status, if (me.role.canCheckIn) counts[event.id] ?: 0 else null)
+                EventRow(event, event.id in mine, applications[event.id], if (me.role.canCheckIn) counts[event.id] ?: 0 else null)
             }
         }
     }
@@ -90,17 +121,18 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
     var view by rememberSaveable { mutableStateOf(EventsView.LIST) }
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
     var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
-    var createOn by remember { mutableStateOf<LocalDate?>(null) }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Events") }) },
+    AppScaffold(
+        topBar = { AppTopBar("Events") },
         floatingActionButton = {
             if (me.role.canManageEvents) {
-                FloatingActionButton(onClick = {
-                    createOn = if (view == EventsView.CALENDAR) selectedDay else LocalDate.now()
-                }) {
-                    Icon(Icons.Filled.Add, contentDescription = "New event")
-                }
+                ExtendedFloatingActionButton(
+                    onClick = { onNewEvent(if (view == EventsView.CALENDAR) selectedDay else LocalDate.now()) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("New event") },
+                    // The label isn't reliably exposed to screen readers, so name the button itself.
+                    modifier = Modifier.semantics { contentDescription = "New event" },
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -120,7 +152,8 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
                 LoadingBox()
                 return@Column
             }
-            LazyColumn(Modifier.fillMaxSize()) {
+            // Room at the bottom so the last event isn't hidden behind the New event button.
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 when (view) {
                     EventsView.LIST -> listView(list, me, onOpenEvent)
                     EventsView.CALENDAR -> {
@@ -143,7 +176,13 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
                         }
                         val onDay = list.filter { it.event.isOn(selectedDay.toEpochDay()) }
                         if (onDay.isEmpty()) {
-                            item { Text("Nothing scheduled.", Modifier.padding(horizontal = 16.dp)) }
+                            item {
+                                Text(
+                                    "Nothing scheduled.",
+                                    Modifier.padding(horizontal = 16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         eventRows(onDay, onOpenEvent)
                     }
@@ -151,43 +190,29 @@ fun EventsScreen(me: UserProfile, onOpenEvent: (String) -> Unit) {
             }
         }
     }
-
-    createOn?.let { day ->
-        CreateEventDialog(
-            initialDate = day,
-            onDismiss = { createOn = null },
-            onCreate = { name, location, description, start, end ->
-                createOn = null
-                scope.launch {
-                    try {
-                        onOpenEvent(repository.createEvent(name, location, description, start, end, me.uid))
-                    } catch (e: Exception) {
-                        snackbar.showSnackbar(e.userMessage())
-                    }
-                }
-            },
-        )
-    }
 }
 
 private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpenEvent: (String) -> Unit) {
     if (rows.isEmpty()) {
         item {
-            Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (me.role.canManageEvents) "No events yet. Tap + to create one, e.g. Hack the North."
-                    else "No events yet. Check back once organizers add one.",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
+            EmptyState(
+                Icons.Filled.DateRange,
+                "No events yet",
+                if (me.role.canManageEvents) "Tap New event to create one, for example Hack the North."
+                else "Check back once organizers add one.",
+            )
         }
         return
     }
     val today = todayEpochDay()
     val (past, current) = rows.partition { it.event.isOver(today) }
     if (current.isNotEmpty()) {
+        // The soonest event leads the list; the rest follow as compact cards.
+        val soonestFirst = current.sortedBy { it.event.startEpochDay }
+        val featured = soonestFirst.first()
         item { SectionHeader("Happening now & upcoming") }
-        eventRows(current.sortedBy { it.event.startEpochDay }, onOpenEvent)
+        item(key = featured.event.id) { FeaturedEventCard(featured, onClick = { onOpenEvent(featured.event.id) }) }
+        eventRows(soonestFirst.drop(1), onOpenEvent)
     }
     if (past.isNotEmpty()) {
         item { SectionHeader("Past") }
@@ -197,125 +222,105 @@ private fun LazyListScope.listView(rows: List<EventRow>, me: UserProfile, onOpen
 
 @Composable
 private fun SectionHeader(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp))
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
 }
 
 private fun LazyListScope.eventRows(rows: List<EventRow>, onOpenEvent: (String) -> Unit) {
-    items(rows, key = { it.event.id }) { row ->
-        ListItem(
-            headlineContent = { Text(row.event.name) },
-            supportingContent = {
-                Text(listOf(formatEventDates(row.event), row.event.location).filter { it.isNotBlank() }.joinToString(" · "))
-            },
-            overlineContent = row.status?.let { { Text(it) } },
-            trailingContent = row.checkedInCount?.let { { Text("$it checked in") } },
-            modifier = Modifier.clickable { onOpenEvent(row.event.id) },
-        )
-        HorizontalDivider()
-    }
+    items(rows, key = { it.event.id }) { row -> EventCard(row, onClick = { onOpenEvent(row.event.id) }) }
 }
 
-private fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-
-private fun Long.utcMillisToDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
-
+/** The next event, given the most room on the screen. */
 @Composable
-private fun CreateEventDialog(
-    initialDate: LocalDate,
-    onDismiss: () -> Unit,
-    onCreate: (name: String, location: String, description: String, start: Long, end: Long) -> Unit,
-) {
-    var name by remember { mutableStateOf("") }
-    var location by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var start by remember { mutableStateOf(initialDate) }
-    var end by remember { mutableStateOf(initialDate) }
-    var pickingDates by remember { mutableStateOf(false) }
-    val fmt = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New event") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                OutlinedTextField(location, { location = it }, label = { Text("Location") }, singleLine = true)
-                OutlinedButton(onClick = { pickingDates = true }, modifier = Modifier.padding(vertical = 8.dp)) {
-                    Text(if (start == end) start.format(fmt) else "${start.format(fmt)} – ${end.format(fmt)}")
-                }
-                OutlinedTextField(description, { description = it }, label = { Text("Description (optional)") },
-                    minLines = 2)
-                Text(
-                    "Teams lock, and accepted people can no longer withdraw, ${Event.TEAM_LOCK_DAYS} days before the start " +
-                        "(${start.minusDays(Event.TEAM_LOCK_DAYS).format(fmt)}).",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+private fun FeaturedEventCard(row: EventRow, onClick: () -> Unit) {
+    val event = row.event
+    HeroCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        accentKey = event.id,
+        onClick = onClick,
+        coverHeight = 72.dp,
+        cover = {
+            Pill(
+                countdownLabel(event, todayEpochDay()),
+                modifier = Modifier.align(Alignment.BottomStart),
+                container = MaterialTheme.colorScheme.surface,
+                content = MaterialTheme.colorScheme.onSurface,
+            )
         },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && name.length <= 100 && location.length <= 100 && description.length <= 2000,
-                onClick = { onCreate(name, location, description, start.toEpochDay(), end.toEpochDay()) },
-            ) { Text("Create") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-
-    if (pickingDates) {
-        EventDatesPicker(
-            start = start,
-            end = end,
-            onDismiss = { pickingDates = false },
-            onPicked = { s, e ->
-                start = s
-                end = e
-                pickingDates = false
-            },
-        )
-    }
-}
-
-/** Pick one day (tap once) or a range (tap start, then end) of at most [MAX_EVENT_DAYS] days. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun EventDatesPicker(start: LocalDate, end: LocalDate, onDismiss: () -> Unit, onPicked: (LocalDate, LocalDate) -> Unit) {
-    val state = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = start.toUtcMillis(),
-        initialSelectedEndDateMillis = end.toUtcMillis(),
-        initialDisplayedMonthMillis = start.toUtcMillis(),
-    )
-    val pickedStart = state.selectedStartDateMillis?.utcMillisToDate()
-    val pickedEnd = state.selectedEndDateMillis?.utcMillisToDate() ?: pickedStart
-    val tooLong = pickedStart != null && pickedEnd != null && pickedEnd.toEpochDay() - pickedStart.toEpochDay() > MAX_EVENT_DAYS
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                enabled = pickedStart != null && !tooLong,
-                onClick = { onPicked(pickedStart!!, pickedEnd!!) },
-            ) { Text("OK") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     ) {
-        DateRangePicker(
-            state = state,
-            title = { Text("Event dates", Modifier.padding(start = 24.dp, top = 16.dp)) },
-            headline = {
-                Text(
-                    if (tooLong) "Events can last at most ${MAX_EVENT_DAYS + 1} days"
-                    else "Tap the first day, then the last (or just one day)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (tooLong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp),
-                )
-            },
-            showModeToggle = false,
-            modifier = Modifier.weight(1f),
-        )
+        Text(event.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        IconLine(Icons.Filled.DateRange, formatEventDates(event))
+        if (event.location.isNotBlank()) IconLine(Icons.Filled.LocationOn, event.location)
+        EventPills(row)
     }
 }
 
-/** Keep in sync with firebase/firestore.rules (endEpochDay - startEpochDay <= 31). */
-private const val MAX_EVENT_DAYS = 31
+/** Where the viewer stands with an event, and for staff how many people have arrived. */
+@Composable
+private fun EventPills(row: EventRow) {
+    if (!row.checkedIn && row.application == null && row.checkedInCount == null) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val status = LocalStatusColors.current
+        when {
+            row.checkedIn -> Pill("Checked in", container = status.successContainer,
+                content = status.onSuccessContainer, icon = Icons.Filled.Check)
+            row.application != null -> StatusPill(row.application)
+        }
+        row.checkedInCount?.let {
+            Pill("$it checked in", container = Color.Transparent,
+                content = LocalContentColor.current, outlined = true)
+        }
+    }
+}
+
+/** One event: its start date as a tile, then what it is and where the viewer stands with it. */
+@Composable
+private fun EventCard(row: EventRow, onClick: () -> Unit) {
+    val event = row.event
+    val over = event.isOver(todayEpochDay())
+    AppCard(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Row(
+            Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            DateTile(LocalDate.ofEpochDay(event.startEpochDay), accentKey = event.id, muted = over)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(event.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    listOf(formatEventDates(event), event.location).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                EventPills(row)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateTile(date: LocalDate, accentKey: String, muted: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val (accent, onAccent) = accentFor(accentKey)
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (muted) scheme.surfaceContainerHighest else accent,
+        contentColor = if (muted) scheme.onSurfaceVariant else onAccent,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(
+                date.month.getDisplayName(TextStyle.SHORT, currentLocale()).uppercase(currentLocale()),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Text("${date.dayOfMonth}", style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}

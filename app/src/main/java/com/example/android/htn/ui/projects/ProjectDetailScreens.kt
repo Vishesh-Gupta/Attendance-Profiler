@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import com.example.android.htn.ui.currentLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -52,7 +55,6 @@ import com.example.android.htn.ui.userMessage
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 private data class ProjectDetail(
     val project: Project?,
@@ -78,7 +80,7 @@ fun ProjectDetailScreen(eventId: String, projectId: String, me: UserProfile, onB
     val scope = rememberCoroutineScope()
     var confirmDelete by remember { mutableStateOf(false) }
 
-    Scaffold(
+    AppScaffold(
         topBar = {
             BackTopBar(data?.project?.title.orEmpty(), onBack) {
                 if (me.role.canSeeEveryone && data?.project != null) {
@@ -90,8 +92,8 @@ fun ProjectDetailScreen(eventId: String, projectId: String, me: UserProfile, onB
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val d = data ?: return@Scaffold LoadingBox(Modifier.padding(padding))
-        val project = d.project ?: return@Scaffold Text("This project was removed.", Modifier.padding(padding).padding(16.dp))
+        val d = data ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
+        val project = d.project ?: return@AppScaffold Text("This project was removed.", Modifier.padding(padding).padding(16.dp))
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -240,9 +242,9 @@ private fun AllScores(scores: List<Score>, judgeNames: Map<String, String>) {
         return
     }
     val average = scores.map { it.total }.average()
-    Text("Average: ${String.format(Locale.getDefault(), "%.1f", average)} / ${Score.MAX_TOTAL}")
+    Text("Average: ${String.format(currentLocale(), "%.1f", average)} / ${Score.MAX_TOTAL}")
     scores.sortedByDescending { it.total }.forEach { score ->
-        Card(Modifier.fillMaxWidth()) {
+        AppCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row {
                     Text(judgeNames[score.judgeId] ?: "Judge", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)

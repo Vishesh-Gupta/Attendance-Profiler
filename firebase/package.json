@@ -3,7 +3,12 @@
   "private": true,
   "scripts": {
     "test": "firebase emulators:exec --only firestore,functions --project demo-attendance 'node --test --test-concurrency=1 test/*.test.mjs'",
-    "deploy": "firebase deploy --only firestore,functions"
+    "test:app": "firebase emulators:exec --only auth,firestore,functions --project demo-attendance 'cd .. && ./gradlew testDebugUnitTest --tests \"*AppFlowTest\" -PfirebaseEmulatorHost=127.0.0.1'",
+    "emulators": "firebase emulators:start --only auth,firestore,functions --project demo-attendance",
+    "make-organizer": "node make-organizer.mjs",
+    "deploy": "firebase deploy --only firestore,functions",
+    "seed": "node seed.mjs",
+    "test:screens": "firebase emulators:exec --only auth,firestore --project demo-attendance 'node seed.mjs && cd .. && ./gradlew testDebugUnitTest --tests \"*SeededScreensTest\" -PfirebaseEmulatorHost=127.0.0.1 -PseededData=true'"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^3.0.4",

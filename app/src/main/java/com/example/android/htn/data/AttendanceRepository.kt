@@ -5,6 +5,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.snapshots
 import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -84,6 +86,26 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
         return ref.id
     }
 
+    /** Organizers only. Moving the start date moves the team deadline with it. */
+    suspend fun updateEvent(
+        eventId: String,
+        name: String,
+        location: String,
+        description: String,
+        startEpochDay: Long,
+        endEpochDay: Long,
+    ) {
+        events.document(eventId).update(
+            mapOf(
+                "name" to name.trim(),
+                "location" to location.trim(),
+                "description" to description.trim(),
+                "startEpochDay" to startEpochDay,
+                "endEpochDay" to endEpochDay,
+            )
+        ).await()
+    }
+
     /** Organizers only. Firestore doesn't delete subcollections with their parent, so remove them first. */
     suspend fun deleteEvent(eventId: String) {
         val ref = events.document(eventId)
@@ -107,6 +129,16 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
     /** Volunteers and organizers only. */
     fun allRegistrations(): Flow<List<Registration>> =
         db.collectionGroup("registrations").snapshots()
+            .map { s -> s.documents.mapNotNull { it.toRegistration() } }.logErrors(emptyList())
+
+    /** Volunteers and organizers only. */
+    fun checkInsForEvent(eventId: String): Flow<List<CheckIn>> =
+        events.document(eventId).collection("checkIns").snapshots()
+            .map { s -> s.documents.mapNotNull { it.toCheckIn() } }.logErrors(emptyList())
+
+    /** Volunteers and organizers only. */
+    fun registrationsForEvent(eventId: String): Flow<List<Registration>> =
+        events.document(eventId).collection("registrations").snapshots()
             .map { s -> s.documents.mapNotNull { it.toRegistration() } }.logErrors(emptyList())
 
     fun checkInsOf(uid: String): Flow<List<CheckIn>> =
@@ -177,8 +209,8 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
     }
 
     /**
-     * Volunteers and organizers only. Participants must have confirmed their spot. Needs a connection,
-     * since it checks for an existing check-in.
+     * Volunteers and organizers only, while the desk is open (see [Event.checkInOpen]). Participants
+     * must have confirmed their spot. Needs a connection, since it checks for an existing check-in.
      */
     suspend fun checkIn(eventId: String, userId: String, checkedInBy: String, method: CheckInMethod): CheckInResult {
         val userRef = users.document(userId)
@@ -242,7 +274,11 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
     /** The team [uid] is on at [eventId], if any. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun teamOf(eventId: String, uid: String): Flow<Project?> =
-        membershipRef(eventId, uid).snapshots()
+        // Only act on membership the server has confirmed. Right after creating or joining a team
+        // the membership exists locally first, and watching the team before the server has saved
+        // it is refused (the read rule needs the team to exist), which would leave this stuck on null.
+        membershipRef(eventId, uid).snapshots(MetadataChanges.INCLUDE)
+            .filter { !it.metadata.hasPendingWrites() }
             .map { it.getString("projectId") }
             .distinctUntilChanged()
             .flatMapLatest { projectId -> if (projectId == null) flowOf(null) else project(eventId, projectId) }
@@ -287,8 +323,9 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
 
     /**
      * Adds [me] to the team with [code]. [me] must be confirmed for the event, and must have left any
-     * other team for this event first. People can't read a team before joining it, so the reasons a
-     * join is refused are reported together.
+     * other team for this event first; the team screen only offers joining when that's true and teams
+     * aren't locked. People can't read a team before joining it, so a wrong code and a full team look
+     * the same from here.
      */
     suspend fun joinTeam(eventId: String, code: String, me: UserProfile) {
         try {
@@ -303,12 +340,11 @@ class AttendanceRepository(private val db: FirebaseFirestore) {
         } catch (e: FirebaseFirestoreException) {
             throw IllegalStateException(
                 when (e.code) {
-                    FirebaseFirestoreException.Code.NOT_FOUND -> "No team has that code for this event."
+                    FirebaseFirestoreException.Code.NOT_FOUND,
                     FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                        "Couldn't join. The team may be full (max ${Project.MAX_TEAM_SIZE}), you may still be on " +
-                            "another team (leave it first), you haven't confirmed your spot yet, or teams are locked " +
-                            "(${Event.TEAM_LOCK_DAYS} days before the event)."
-                    else -> e.localizedMessage ?: "Couldn't join the team."
+                        "Couldn't join. Check the code with your teammate: either no team has that code for this " +
+                            "event, or the team is already full (max ${Project.MAX_TEAM_SIZE})."
+                    else -> throw e
                 },
                 e,
             )

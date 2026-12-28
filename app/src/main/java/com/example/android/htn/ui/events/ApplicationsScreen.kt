@@ -1,5 +1,19 @@
 package com.example.android.htn.ui.events
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppCard
+import androidx.compose.ui.Alignment
+import com.example.android.htn.ui.components.StatusPill
+import com.example.android.htn.ui.components.Avatar
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,11 +103,11 @@ fun ApplicationsScreen(eventId: String, me: UserProfile, onBack: () -> Unit, onO
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(state?.event?.name?.let { "$it applications" }.orEmpty(), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val s = state ?: return@Scaffold LoadingBox(Modifier.padding(padding))
+        val s = state ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
         val counts = s.applicants.groupingBy { it.registration.status }.eachCount()
         val visible = s.applicants.filter { it.registration.status == filter }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
@@ -170,15 +184,33 @@ private fun ApplicantCard(applicant: Applicant, onDecide: (RegistrationStatus) -
     val user = applicant.user
     val reg = applicant.registration
     val history = applicant.history
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(user?.name ?: "Unknown account", style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(user?.email, user?.organization?.takeIf { it.isNotBlank() }).joinToString(" · "))
-            Text(
-                "Applied ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(reg.registeredAt))}",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // The person's row opens their profile.
+            Row(
+                Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Open profile", onClick = onOpenPerson),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Avatar(user?.name.orEmpty())
+                Column(Modifier.weight(1f)) {
+                    Text(user?.name ?: "Unknown account", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        listOfNotNull(user?.email, user?.organization?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                StatusPill(reg.status)
                 TierBadge(history.tier)
             }
             Text(
@@ -188,18 +220,21 @@ private fun ApplicantCard(applicant: Applicant, onDecide: (RegistrationStatus) -
                 color = if (history.noShows > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text(emailStatus(reg), style = MaterialTheme.typography.bodySmall)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Text(
+                "Applied ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(reg.registeredAt))} · ${emailStatus(reg)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Wraps onto more lines rather than running off the edge of the card.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 RegistrationStatus.entries.filter { it != reg.status && it != RegistrationStatus.PENDING }.forEach {
-                    OutlinedButton(onClick = { onDecide(it) }) { Text(decisionVerb(it)) }
+                    OutlinedButton(onClick = { onDecide(it) }, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.height(36.dp)) {
+                        Text(if (it == RegistrationStatus.CONFIRMED) "Confirm" else decisionVerb(it))
+                    }
                 }
                 if (reg.status != RegistrationStatus.PENDING) {
-                    TextButton(onClick = { onDecide(RegistrationStatus.PENDING) }) { Text("Undo") }
+                    TextButton(onClick = { onDecide(RegistrationStatus.PENDING) }, modifier = Modifier.height(36.dp)) { Text("Undo") }
                 }
-                TextButton(onClick = onOpenPerson) { Text("Profile") }
             }
         }
     }

@@ -3,7 +3,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDocs, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 let env;
 
@@ -150,5 +150,54 @@ describe('confirming a spot from the email', () => {
     assert.notEqual(links[0], links[1]);
     const res = await fetch(links[0], { method: 'POST' });
     assert.match(await res.text(), /You&#39;re confirmed!/);
+  });
+});
+
+describe('teams follow confirmed status', () => {
+  const read = (path) => asAdmin(async (admin) => (await getDoc(doc(admin, path))).data());
+
+  async function seedTeam(memberIds) {
+    await asAdmin(async (admin) => {
+      for (const uid of memberIds) {
+        await setDoc(doc(admin, `events/htn/registrations/${uid}`), { userId: uid, registeredAt: new Date(), status: 'CONFIRMED' });
+        await setDoc(doc(admin, `events/htn/teamMembers/${uid}`), { projectId: 'TEAM1' });
+      }
+      await setDoc(doc(admin, 'events/htn/projects/TEAM1'), {
+        title: 'Robot', description: 'Beeps', link: '', memberIds, members: Object.fromEntries(memberIds.map((uid) => [uid, uid])),
+        createdBy: memberIds[0], assignedJudges: [], createdAt: new Date(), updatedAt: new Date(),
+      });
+      await setDoc(doc(admin, 'events/htn/projects/TEAM1/scores/judge'), { judgeId: 'judge', innovation: 5 });
+    });
+  }
+
+  test('withdrawing takes a confirmed person off their team; teammates keep the project', async () => {
+    await seedTeam(['ada', 'bob']);
+    await deleteDoc(doc(contexts().ada, 'events/htn/registrations/ada'));
+    const project = await waitFor(async () => {
+      const p = await read('events/htn/projects/TEAM1');
+      return p.memberIds.length === 1 ? p : null;
+    });
+    assert.deepEqual(project.memberIds, ['bob']);
+    assert.deepEqual(project.members, { bob: 'bob' });
+    assert.equal(await read('events/htn/teamMembers/ada'), undefined);
+    assert.deepEqual(await read('events/htn/teamMembers/bob'), { projectId: 'TEAM1' });
+  });
+
+  test('declining the only member deletes the team and its scores', async () => {
+    await seedTeam(['ada']);
+    await updateDoc(doc(contexts().org, 'events/htn/registrations/ada'), { status: 'DECLINED', reviewedBy: 'org', reviewedAt: serverTimestamp() });
+    await waitFor(async () => !(await read('events/htn/projects/TEAM1/scores/judge')));
+    assert.equal(await read('events/htn/projects/TEAM1'), undefined);
+    assert.equal(await read('events/htn/teamMembers/ada'), undefined);
+  });
+
+  test('renaming yourself updates your name on your team', async () => {
+    await seedTeam(['ada', 'bob']);
+    await updateDoc(doc(contexts().ada, 'users/ada'), { name: 'Ada Lovelace' });
+    const project = await waitFor(async () => {
+      const p = await read('events/htn/projects/TEAM1');
+      return p.members.ada === 'Ada Lovelace' ? p : null;
+    });
+    assert.deepEqual(project.members, { ada: 'Ada Lovelace', bob: 'bob' });
   });
 });

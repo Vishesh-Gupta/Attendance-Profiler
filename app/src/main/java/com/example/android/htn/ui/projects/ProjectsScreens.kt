@@ -1,5 +1,8 @@
 package com.example.android.htn.ui.projects
 
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppListItem
+import com.example.android.htn.ui.components.AppTopBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,7 +78,7 @@ fun ProjectsTab(me: UserProfile, onOpenEventProjects: (String) -> Unit, onOpenTe
         Role.ORGANIZER -> "Projects"
         else -> "My projects"
     }
-    Scaffold(topBar = { TopAppBar(title = { Text(title) }) }) { padding ->
+    AppScaffold(topBar = { AppTopBar(title) }) { padding ->
         if (me.role.canJudge || me.role.canSeeEveryone) {
             val dataFlow = remember(me.uid, me.role) {
                 combine(
@@ -95,9 +98,9 @@ fun ProjectsTab(me: UserProfile, onOpenEventProjects: (String) -> Unit, onOpenTe
                 }
             }
             val rows by dataFlow.collectAsStateWithLifecycle(initialValue = null)
-            val list = rows ?: return@Scaffold LoadingBox(Modifier.padding(padding))
+            val list = rows ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
             if (list.isEmpty()) {
-                return@Scaffold EmptyMessage(
+                return@AppScaffold EmptyMessage(
                     if (me.role.canJudge) "No projects have been assigned to you yet. Organizers assign judges once teams submit."
                     else "No projects have been submitted yet.",
                     Modifier.padding(padding),
@@ -105,7 +108,7 @@ fun ProjectsTab(me: UserProfile, onOpenEventProjects: (String) -> Unit, onOpenTe
             }
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(list, key = { it.event.id }) { row ->
-                    ListItem(
+                    AppListItem(
                         headlineContent = { Text(row.event.name) },
                         supportingContent = {
                             Column {
@@ -116,7 +119,6 @@ fun ProjectsTab(me: UserProfile, onOpenEventProjects: (String) -> Unit, onOpenTe
                         },
                         modifier = Modifier.clickable { onOpenEventProjects(row.event.id) },
                     )
-                    HorizontalDivider()
                 }
             }
         } else {
@@ -128,21 +130,20 @@ fun ProjectsTab(me: UserProfile, onOpenEventProjects: (String) -> Unit, onOpenTe
                 }
             }
             val rows by dataFlow.collectAsStateWithLifecycle(initialValue = null)
-            val list = rows ?: return@Scaffold LoadingBox(Modifier.padding(padding))
+            val list = rows ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
             if (list.isEmpty()) {
-                return@Scaffold EmptyMessage(
+                return@AppScaffold EmptyMessage(
                     "You're not on any teams yet. Once you're checked in to an event, create or join a team from its page.",
                     Modifier.padding(padding),
                 )
             }
             LazyColumn(Modifier.fillMaxSize().padding(padding)) {
                 items(list, key = { it.second.eventId }) { (event, project) ->
-                    ListItem(
+                    AppListItem(
                         headlineContent = { Text(project.title) },
                         supportingContent = { Text("${event.name} · ${project.teamLabel}") },
                         modifier = Modifier.clickable { onOpenTeam(event.id) },
                     )
-                    HorizontalDivider()
                 }
             }
         }
@@ -217,11 +218,11 @@ fun EventProjectsScreen(
         try { block(); snackbar.showSnackbar(success) } catch (e: Exception) { snackbar.showSnackbar(e.userMessage()) }
     }
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(state?.event?.name?.let { "$it projects" }.orEmpty(), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val s = state ?: return@Scaffold LoadingBox(Modifier.padding(padding))
+        val s = state ?: return@AppScaffold LoadingBox(Modifier.padding(padding))
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             if (organizer) {
                 item {
@@ -239,7 +240,7 @@ fun EventProjectsScreen(
                 }
                 items(s.leaderboard, key = { it.project.id }) { ranked ->
                     val unassigned = ranked.project.assignedJudges.isEmpty()
-                    ListItem(
+                    AppListItem(
                         leadingContent = {
                             Text(
                                 if (ranked.averageTotal == null) "–" else "#${ranked.rank}",
@@ -257,13 +258,12 @@ fun EventProjectsScreen(
                         },
                         trailingContent = {
                             Text(
-                                ranked.averageTotal?.let { String.format(Locale.getDefault(), "%.1f", it) } ?: "Unscored",
+                                ranked.averageTotal?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "Unscored",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         },
                         modifier = Modifier.clickable { onOpenProject(ranked.project.id) },
                     )
-                    HorizontalDivider()
                 }
             } else {
                 item {
@@ -274,7 +274,7 @@ fun EventProjectsScreen(
                 }
                 items(s.projects, key = { it.id }) { project ->
                     val myScore = s.myScores[project.id]
-                    ListItem(
+                    AppListItem(
                         headlineContent = { Text(project.title) },
                         supportingContent = { Text(project.teamLabel) },
                         trailingContent = {
@@ -289,7 +289,6 @@ fun EventProjectsScreen(
                         },
                         modifier = Modifier.clickable { onOpenProject(project.id) },
                     )
-                    HorizontalDivider()
                 }
             }
         }

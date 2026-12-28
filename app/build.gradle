@@ -1,6 +1,5 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
@@ -11,16 +10,22 @@ if (file('google-services.json').exists()) {
 
 android {
     namespace 'com.example.android.htn'
-    compileSdk 35
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId "com.example.android.htn"
         minSdk 26
-        targetSdk 35
+        targetSdk 37
         versionCode 3
         versionName "3.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // -PfirebaseEmulatorHost=10.0.2.2 runs the app against the local Firebase emulators (see README)
+        // instead of a real project, so no google-services.json is needed.
+        buildConfigField 'String', 'FIREBASE_EMULATOR_HOST', "\"${providers.gradleProperty('firebaseEmulatorHost').getOrElse('')}\""
     }
 
     buildTypes {
@@ -35,38 +40,56 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-
     buildFeatures {
         compose true
+        buildConfig true
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                // Lets the Robolectric flow test save real screenshots.
+                systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
+                systemProperty 'flowScreenshotDir', layout.buildDirectory.dir('flow-screenshots').get().asFile.path
+            systemProperty 'seededData', providers.gradleProperty('seededData').getOrElse('')
+                testLogging { exceptionFormat = 'full' }
+            }
+        }
     }
 }
 
 dependencies {
-    def lifecycleVersion = '2.8.6'
+    def lifecycleVersion = '2.11.1'
 
-    implementation 'androidx.core:core-ktx:1.13.1'
-    implementation 'androidx.activity:activity-compose:1.9.2'
+    implementation 'androidx.core:core-ktx:1.20.0'
+    implementation 'androidx.activity:activity-compose:1.13.1'
     implementation "androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion"
     implementation "androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion"
-    implementation 'androidx.navigation:navigation-compose:2.8.2'
+    implementation 'androidx.navigation:navigation-compose:2.10.2'
 
-    implementation platform('androidx.compose:compose-bom:2024.09.03')
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-tooling-preview'
     implementation 'androidx.compose.material3:material3'
+    // Material 3 no longer brings the icons with it.
+    implementation 'androidx.compose.material:material-icons-core:1.7.8'
     debugImplementation 'androidx.compose.ui:ui-tooling'
 
-    implementation platform('com.google.firebase:firebase-bom:33.4.0')
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-firestore'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0'
 
     // QR: ZXing renders passes; Google's code scanner reads them without a camera permission.
-    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.zxing:core:3.6.0'
     implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
 
     testImplementation 'junit:junit:4.13.2'
+    // The flow test drives the real screens on the JVM (Robolectric) against the Firebase emulators.
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    testImplementation 'androidx.test.ext:junit:1.3.0'
+    testImplementation platform('androidx.compose:compose-bom:2026.12.00')
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
 }

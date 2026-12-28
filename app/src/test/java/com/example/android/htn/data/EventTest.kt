@@ -23,4 +23,13 @@ class EventTest {
         assertFalse(htn.isOver(102))
         assertTrue(htn.isOver(103))
     }
+
+    @Test
+    fun checkInOpensTheDayBeforeAndClosesWhenTheEventEnds() {
+        assertEquals(htn.startEpochDay - 1, htn.checkInOpensEpochDay)
+        assertFalse(htn.checkInOpen(htn.startEpochDay - 2))
+        assertTrue(htn.checkInOpen(htn.startEpochDay - 1))
+        assertTrue(htn.checkInOpen(htn.endEpochDay))
+        assertFalse(htn.checkInOpen(htn.endEpochDay + 1))
+    }
 }

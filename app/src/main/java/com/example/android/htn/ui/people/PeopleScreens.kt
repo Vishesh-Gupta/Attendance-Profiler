@@ -1,5 +1,11 @@
 package com.example.android.htn.ui.people
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.FlowRow
+import com.example.android.htn.ui.components.AppScaffold
+import com.example.android.htn.ui.components.AppListItem
+import com.example.android.htn.ui.components.AppTopBar
+import com.example.android.htn.ui.components.Avatar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +79,7 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
     var sort by rememberSaveable { mutableStateOf(SortOrder.NAME) }
     var roleFilter by rememberSaveable { mutableStateOf<Role?>(null) }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("People") }) }) { padding ->
+    AppScaffold(topBar = { AppTopBar("People") }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             OutlinedTextField(
                 value = query,
@@ -125,17 +131,26 @@ fun PeopleScreen(onOpenPerson: (String) -> Unit) {
 
             LazyColumn(Modifier.fillMaxSize()) {
                 items(visible, key = { it.user.uid }) { (user, profile) ->
-                    ListItem(
-                        headlineContent = { Text(user.name) },
+                    AppListItem(
+                        leadingContent = { Avatar(user.name) },
+                        // Name and badge share a line and wrap apart only when they don't fit.
+                        headlineContent = {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                itemVerticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(user.name)
+                                TierBadge(profile.tier)
+                            }
+                        },
                         supportingContent = {
                             Text("${user.role.label} · ${profile.eventsAttended} event(s) · " +
                                 "${percent(profile.attendanceRate)} attendance" +
                                 if (profile.noShows > 0) " · ${profile.noShows} no-show(s)" else "")
                         },
-                        trailingContent = { TierBadge(profile.tier) },
                         modifier = Modifier.clickable { onOpenPerson(user.uid) },
                     )
-                    HorizontalDivider()
                 }
             }
         }
@@ -169,13 +184,13 @@ fun PersonScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
 
-    Scaffold(
+    AppScaffold(
         topBar = { BackTopBar(data?.first?.name.orEmpty(), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val (user, profile) = data ?: run {
             LoadingBox(Modifier.padding(padding))
-            return@Scaffold
+            return@AppScaffold
         }
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
@@ -214,7 +229,7 @@ fun PersonScreen(
                     if (projects.isNotEmpty()) {
                         Text("Projects", style = MaterialTheme.typography.titleMedium)
                         projects.forEach { (event, project) ->
-                            ListItem(
+                            AppListItem(
                                 headlineContent = { Text(project.title) },
                                 supportingContent = { Text("${event.name} · ${project.teamLabel}") },
                                 modifier = Modifier.clickable { onOpenProject(event.id, project.id) },
