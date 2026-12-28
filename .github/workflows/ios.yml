@@ -100,6 +100,13 @@ jobs:
             "node seed.mjs && cd ../ios && xcodebuild test -project AttendanceProfiler.xcodeproj -scheme AttendanceProfiler -destination 'platform=iOS Simulator,name=$SIMULATOR' -skipPackagePluginValidation 2>&1 | tee test.log | grep -E 'error:|Test Case|TEST|could not|Missing|Some screens' || true"
           grep -q "TEST SUCCEEDED" ../ios/test.log
 
+      - name: Collect the app's log
+        if: always()
+        run: |
+          xcrun simctl spawn booted log show --last 20m --style compact \
+            --predicate 'process == "AttendanceProfiler"' > ios/app.log 2>&1 || true
+          tail -c 200000 ios/app.log > ios/app-tail.log || true
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -108,4 +115,5 @@ jobs:
           path: |
             /tmp/attendance-ios-screenshots/
             ios/test.log
+            ios/app-tail.log
           if-no-files-found: ignore

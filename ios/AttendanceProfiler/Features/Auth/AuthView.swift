@@ -171,6 +171,26 @@ struct FinishSetupView: View {
     }
 }
 
+/// Shown when someone is signed in but their profile couldn't be loaded.
+struct ProfileFailedView: View {
+    let message: String
+    @EnvironmentObject private var session: Session
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Illustration(systemImage: "wifi.exclamationmark")
+            Text("Couldn't load your profile").font(.title2.weight(.bold)).foregroundStyle(Palette.onSurface)
+            Text(message).foregroundStyle(Palette.onSurfaceVariant).multilineTextAlignment(.center)
+            Text("It will load by itself once the connection is back.")
+                .font(.footnote).foregroundStyle(Palette.onSurfaceVariant).multilineTextAlignment(.center)
+            Button("Sign out") { session.auth.signOut() }.buttonStyle(.outline)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .appScreen()
+    }
+}
+
 /// Shown when the app was built without a Firebase configuration.
 struct NotConfiguredView: View {
     var body: some View {

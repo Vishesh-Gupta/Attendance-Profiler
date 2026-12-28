@@ -40,6 +40,8 @@ final class Session: ObservableObject {
         /// The account exists but its profile doesn't yet (sign-up was interrupted).
         case needsProfile(AuthUser)
         case signedIn(UserProfile)
+        /// Signed in, but the profile couldn't be loaded.
+        case failed(String)
     }
 
     @Published private(set) var state: State = .loading
@@ -67,8 +69,11 @@ final class Session: ObservableObject {
                 return
             }
             self.state = .loading
-            self.profileSubscription = services.repository.user(user.uid) { [weak self] profile in
-                self?.state = profile.map(State.signedIn) ?? .needsProfile(user)
+            self.profileSubscription = services.repository.ownProfile(user.uid) { [weak self] result in
+                switch result {
+                case .success(let profile): self?.state = profile.map(State.signedIn) ?? .needsProfile(user)
+                case .failure(let error): self?.state = .failed(userMessage(error))
+                }
             }
         }
     }

@@ -1,6 +1,9 @@
 import Foundation
 import FirebaseFirestore
 import AttendanceCore
+import OSLog
+
+private let log = Logger(subsystem: "com.example.attendanceprofiler", category: "firestore")
 
 // Cloud Firestore layout (see firebase/firestore.rules for who can do what). It is shared with the
 // Android app, whose AttendanceRepository.kt this file follows function for function.
@@ -30,7 +33,7 @@ final class Repository {
     /// role change) reports an empty list rather than leaving the screen loading.
     private func listen<T>(_ query: Query, _ parse: @escaping (DocumentSnapshot) -> T?, _ onChange: @escaping ([T]) -> Void) -> Subscription {
         let registration = query.addSnapshotListener { snapshot, error in
-            if let error { print("Firestore listener failed: \(error)") }
+            if let error { log.error("Firestore listener failed: \(String(describing: error), privacy: .public)") }
             onChange(snapshot?.documents.compactMap(parse) ?? [])
         }
         return Subscription { registration.remove() }
@@ -38,7 +41,7 @@ final class Repository {
 
     private func listen<T>(_ document: DocumentReference, _ parse: @escaping (DocumentSnapshot) -> T?, _ onChange: @escaping (T?) -> Void) -> Subscription {
         let registration = document.addSnapshotListener { snapshot, error in
-            if let error { print("Firestore listener failed: \(error)") }
+            if let error { log.error("Firestore listener failed: \(String(describing: error), privacy: .public)") }
             onChange(snapshot.flatMap(parse))
         }
         return Subscription { registration.remove() }
@@ -48,6 +51,23 @@ final class Repository {
 
     func user(_ uid: String, _ onChange: @escaping (UserProfile?) -> Void) -> Subscription {
         listen(users.document(uid), Parse.user, onChange)
+    }
+
+    /// The signed-in person's own profile. Unlike `user`, this tells "there is no profile" apart
+    /// from "couldn't find out": an answer from the offline cache saying it doesn't exist is ignored,
+    /// and a failure is reported, so nobody is asked to set up a profile they already have.
+    func ownProfile(_ uid: String, _ onChange: @escaping (Result<UserProfile?, Error>) -> Void) -> Subscription {
+        let registration = users.document(uid).addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+            if let error {
+                log.error("Profile listener failed: \(String(describing: error), privacy: .public)")
+                onChange(.failure(error))
+                return
+            }
+            guard let snapshot else { return }
+            if !snapshot.exists && snapshot.metadata.isFromCache { return }
+            onChange(.success(Parse.user(snapshot)))
+        }
+        return Subscription { registration.remove() }
     }
 
     /// Volunteers and organizers only.

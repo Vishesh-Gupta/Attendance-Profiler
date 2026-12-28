@@ -16,6 +16,8 @@ struct RootView: View {
                 AuthView()
             case .needsProfile(let user):
                 if session.signingUp { LoadingView().appScreen() } else { FinishSetupView(user: user) }
+            case .failed(let message):
+                ProfileFailedView(message: message)
             case .signedIn(let me):
                 // A new identity per account and role, so nothing from the last one lingers.
                 MainTabs(me: me).id(me.uid + me.role.rawValue)
